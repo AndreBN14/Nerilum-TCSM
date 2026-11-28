@@ -313,8 +313,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
             ],
 
             // Recuperar contraseña (solo login): abre el modal dedicado
-            // con su propio campo de correo.
-            if (!_isRegister)
+            // con su propio campo de correo. Separación extra para que el
+            // enlace no quede pegado al campo de contraseña.
+            if (!_isRegister) ...[
+              const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -324,6 +326,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                   child: const Text('¿Olvidaste tu contraseña?'),
                 ),
               ),
+            ],
 
             // Mensajes de info / error
             if (_infoMessage != null) ...[

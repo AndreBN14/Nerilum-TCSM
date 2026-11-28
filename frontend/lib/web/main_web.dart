@@ -1,11 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
 
 import '../app/api_configuration.dart';
 import '../core/theme/nerilum_theme.dart';
+import '../core/utils/recovery_session.dart';
 import '../data/datasources/http_analysis_data_source.dart';
 import '../domain/repositories/analysis_repository.dart';
 import 'screens/web_email_verified_screen.dart';
@@ -121,23 +120,7 @@ class NerilumWebApp extends StatelessWidget {
 /// marca es más fiable que esperar el evento `passwordRecovery`, que con el
 /// flujo PKCE puede no emitirse. La regla oficial es la entrada con el
 /// timestamp más reciente.
-bool _isRecoverySession(Session session) {
-  final parts = session.accessToken.split('.');
-  if (parts.length < 2) return false;
-  final dynamic payload;
-  try {
-    payload = jsonDecode(
-      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-    );
-  } catch (_) {
-    return false;
-  }
-  final amr = payload['amr'];
-  if (amr is! List || amr.isEmpty) return false;
-  final entries = amr.whereType<Map>().toList()
-    ..sort((a, b) => (b['timestamp'] ?? 0).compareTo(a['timestamp'] ?? 0));
-  return entries.first['method'] == 'recovery';
-}
+/// (Implementación compartida en `core/utils/recovery_session.dart`.)
 
 const _authCallbackParams = {
   'code',
@@ -150,10 +133,18 @@ const _authCallbackParams = {
   'error_description',
 };
 
+/// URL viva del navegador.
+///
+/// Se lee directamente de `window.location.href` en lugar de `Uri.base`:
+/// en Flutter web, `Uri.base` puede quedar desactualizado después del
+/// `history.replaceState` que el SDK usa para limpiar la URL tras un canje
+/// exitoso, lo que producía falsos "callback sin procesar".
+Uri _liveUri() => Uri.parse(web.window.location.href);
+
 /// Parámetros del enlace con `token_hash` de las plantillas personalizadas
 /// (recuperación o confirmación de registro), en query o fragmento.
 ({String tokenHash, String type})? _tokenHashCallback() {
-  final uri = Uri.base;
+  final uri = _liveUri();
   final fragmentParams = Uri.splitQueryString(uri.fragment);
   String? read(String key) =>
       uri.queryParameters[key] ?? fragmentParams[key];
@@ -163,13 +154,17 @@ const _authCallbackParams = {
   return (tokenHash: tokenHash, type: type);
 }
 
-/// URL viva del navegador.
-///
-/// Se lee directamente de `window.location.href` en lugar de `Uri.base`:
-/// en Flutter web, `Uri.base` puede quedar desactualizado después del
-/// `history.replaceState` que el SDK usa para limpiar la URL tras un canje
-/// exitoso, lo que producía falsos "callback sin procesar".
-Uri _liveUri() => Uri.parse(web.window.location.href);
+/// Parámetros de la página puente (`/auth-bridge`): los correos enviados por
+/// la app móvil aterrizan aquí porque los clientes de correo bloquean los
+/// esquemas personalizados. La página entrega el token a la app.
+({String tokenHash, String type})? _authBridgeCallback() {
+  final uri = _liveUri();
+  if (!uri.path.endsWith('/auth-bridge')) return null;
+  final tokenHash = uri.queryParameters['token_hash'];
+  final type = uri.queryParameters['type'];
+  if (tokenHash == null || type == null) return null;
+  return (tokenHash: tokenHash, type: type);
+}
 
 /// ¿La URL actual trae parámetros de un callback de auth sin procesar?
 ///
@@ -249,6 +244,23 @@ class _AuthGateState extends State<_AuthGate> {
         final session = auth.currentSession;
         final event = snapshot.data?.event;
 
+        // Página puente para los correos de la app móvil: entrega el enlace
+        // a la aplicación (deep link) o permite continuar en el navegador.
+        final bridge = _authBridgeCallback();
+        if (bridge != null) {
+          return _AuthBridgeScreen(
+            tokenHash: bridge.tokenHash,
+            type: bridge.type,
+            onContinueInBrowser: () {
+              _cleanAuthCallbackParams();
+              _tokenHashAttempted = true;
+              _processingTokenHash = true;
+              setState(() {});
+              _startTokenHashVerification(bridge.tokenHash, bridge.type);
+            },
+          );
+        }
+
         if (event == AuthChangeEvent.signedOut) {
           _recoveryMode = false;
           _failedCallback = false;
@@ -314,7 +326,7 @@ class _AuthGateState extends State<_AuthGate> {
         // Modo recuperación: por el evento o por la firma de la sesión.
         // Persiste hasta un signedOut (tras guardar la contraseña).
         final inRecovery = event == AuthChangeEvent.passwordRecovery ||
-            (session != null && _isRecoverySession(session));
+            (session != null && isRecoverySession(session));
         _recoveryMode = inRecovery || _recoveryMode && session != null;
 
         if (_recoveryMode && session != null) {
@@ -408,6 +420,133 @@ class _AuthGateState extends State<_AuthGate> {
             'No se pudo procesar el enlace. Inténtalo de nuevo.';
       });
     }
+  }
+}
+
+/// Pantalla puente para los correos de la app móvil.
+///
+/// Gmail y la mayoría de clientes bloquean los enlaces con esquemas
+/// personalizados (app.nerilum://) dentro de un correo, así que el correo
+/// de la app móvil aterriza aquí (https, siempre abrible) y esta página
+/// entrega el token a la aplicación con un botón. También ofrece continuar
+/// en el navegador para quien no tenga la app instalada o esté en PC.
+class _AuthBridgeScreen extends StatelessWidget {
+  const _AuthBridgeScreen({
+    required this.tokenHash,
+    required this.type,
+    required this.onContinueInBrowser,
+  });
+
+  final String tokenHash;
+  final String type;
+  final VoidCallback onContinueInBrowser;
+
+  /// Dispara el deep link hacia la app. Hacerlo desde un gesto de usuario
+  /// sobre la página es la única forma fiable: dentro de un correo los
+  /// clientes lo bloquean.
+  void _openApp() {
+    final deepLink =
+        'app.nerilum://auth-callback'
+        '?token_hash=${Uri.encodeComponent(tokenHash)}&type=$type';
+    final anchor = web.HTMLAnchorElement()..href = deepLink;
+    web.document.body?.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  String get _flowLabel => type == 'recovery'
+      ? 'restablecer tu contraseña'
+      : 'confirmar tu cuenta';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: NerilumColors.background,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: NerilumColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: NerilumColors.border),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Image.asset(
+                    'assets/nerilum-logo-stacked.png',
+                    height: 72,
+                    errorBuilder: (_, _, _) => const Text(
+                      'NERILUM',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: NerilumColors.mint,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Icon(
+                    Icons.phone_android_rounded,
+                    color: NerilumColors.mint,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Continúa en la aplicación para $_flowLabel',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: NerilumColors.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Toca el botón para abrir la app de Nerilum en este '
+                    'dispositivo y continuar el proceso allí.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: NerilumColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _openApp,
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Abrir en la aplicación'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: onContinueInBrowser,
+                    child: const Text('Continuar en el navegador'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'La aplicación debe estar instalada en este dispositivo. '
+                    'Si no la tienes o estás en una computadora, usa '
+                    '"Continuar en el navegador".',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: NerilumColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
