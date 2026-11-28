@@ -1,0 +1,117 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 201.6,
+  "samples": [
+    {
+      "pid": 2976,
+      "cpu_seconds": 5,
+      "rss_mib": 75.7,
+      "private_mib": 326.7,
+      "threads": 20,
+      "elapsed_s": 1.4
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 69.796875,
+      "rss_mib": 71.7,
+      "private_mib": 338.0,
+      "threads": 17,
+      "elapsed_s": 23.3
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 138.859375,
+      "rss_mib": 59.1,
+      "private_mib": 334.9,
+      "threads": 17,
+      "elapsed_s": 45.8
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 209.046875,
+      "rss_mib": 92.2,
+      "private_mib": 339.8,
+      "threads": 17,
+      "elapsed_s": 68.0
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 275.84375,
+      "rss_mib": 96.5,
+      "private_mib": 342.2,
+      "threads": 17,
+      "elapsed_s": 89.8
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 345.984375,
+      "rss_mib": 95.1,
+      "private_mib": 341.2,
+      "threads": 17,
+      "elapsed_s": 112.3
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 419.53125,
+      "rss_mib": 95.3,
+      "private_mib": 342.8,
+      "threads": 17,
+      "elapsed_s": 137.0
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 493.1875,
+      "rss_mib": 92.9,
+      "private_mib": 340.0,
+      "threads": 17,
+      "elapsed_s": 160.1
+    },
+    {
+      "pid": 2976,
+      "cpu_seconds": 558.640625,
+      "rss_mib": 95.3,
+      "private_mib": 342.8,
+      "threads": 17,
+      "elapsed_s": 181.6
+    }
+  ],
+  "max_rss_mib": 96.5,
+  "max_private_mib": 342.8,
+  "max_threads": 20,
+  "http_reqs": {
+    "count": 6159,
+    "rate": 34.158484690485786
+  },
+  "http_req_failed": {
+    "passes": 8,
+    "fails": 6151,
+    "thresholds": {
+      "rate<0.01": false
+    },
+    "value": 0.001298912161065108
+  },
+  "http_req_duration": {
+    "avg": 45.468797759376464,
+    "min": 7.896,
+    "med": 39.2792,
+    "p(90)": 75.3984,
+    "p(95)": 99.18033999999987,
+    "p(99)": 185.85826400000005,
+    "max": 1044.6875,
+    "thresholds": {
+      "p(95)<3000": false
+    }
+  },
+  "checks": {
+    "passes": 6150,
+    "fails": 8,
+    "value": 0.9987008769080871
+  },
+  "output_tail": [
+    "    vus_max........................: 5     min=5         max=5",
+    "",
+    "    NETWORK",
+    "    data_received..................: 29 MB 159 kB/s",
+    "    data_sent......................: 21 MB 117 kB/s"
+  ]
+}

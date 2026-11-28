@@ -1,0 +1,18 @@
+Fecha: 2026-11-27 (hora local UTC-05)
+Rama: Nerilum-Pruebas; commit inicial 47fdcf9
+
+ONNX real: back/tests/test_inference.py -> 14 passed in 2.69s.
+Artefacto: best.onnx, 4 889 520 bytes; SHA256 d010fc9a2149051113cc1999073a8b7e2d4ec391aba7e000d01f25ddd95dc536.
+
+PostgreSQL: primera corrida de 20 casos -> 19 passed, 1 failed
+(aserción legacy float32 ocultada por la representación decimal de REAL).
+Tras corregir la aserción -> 20 passed in 8.34s.
+Con los ocho casos nuevos -> 28 passed in 8.63s.
+Suite completa backend con ONNX y DATABASE_URL_TEST -> 239 passed, 1 warning in 36.59s.
+Contenedor postgres:17-alpine efímero y local, sin esquemas nerilum_test_ restantes; detenido y eliminado.
+
+Web/CORS: test_web_cors.py -> 5 passed in 4.14s.
+Frontend: flutter analyze --no-pub -> No issues found.
+Frontend: flutter test --no-pub --concurrency=1 -> 72 tests passed.
+
+No se copiaron DSN de producción, JWT, contraseñas ni datos de MRI a este archivo.

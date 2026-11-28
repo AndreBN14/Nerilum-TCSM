@@ -183,8 +183,15 @@ def test_pg_migration_recovers_legacy_precision_from_scores(repo):
     repo.create(record)
     with repo._connect() as conn:
         conn.execute("ALTER TABLE analyses ALTER COLUMN probability TYPE REAL")
-    legacy = repo.get_by_account(record.id, ALICE)
-    assert legacy.probability != legacy.scores[legacy.category]
+    # PostgreSQL puede imprimir un REAL con la representación decimal corta
+    # ("0.9274"), aunque internamente el valor float32 ya perdió precisión.
+    # El cast a float64 en SQL revela los bits almacenados antes de migrar.
+    with repo._connect() as conn:
+        legacy_value = conn.execute(
+            "SELECT probability::double precision AS value FROM analyses WHERE id = %s",
+            (record.id,),
+        ).fetchone()["value"]
+    assert legacy_value != record.scores[record.category]
 
     with repo._connect() as conn:
         conn.autocommit = True
@@ -261,3 +268,123 @@ def test_pg_idempotency_migration_preserves_existing_history(repo):
         conn.autocommit = True
         conn.execute(migration.read_text(encoding="utf-8"))
     assert repo.get_by_account(record.id, ALICE) == record
+
+
+def _migration(number: str) -> str:
+    path = Path(__file__).resolve().parents[1] / "migrations" / number
+    return path.read_text(encoding="utf-8")
+
+
+def test_pg_initial_schema_is_repeatable_without_losing_records(repo):
+    saved = repo.create(_record())
+    repo.ensure_schema()
+    repo.ensure_schema()
+    assert repo.get_by_account(saved.id, ALICE) == saved
+    with repo._connect() as conn:
+        index = conn.execute(
+            "SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() "
+            "AND tablename = 'analyses' AND indexname = 'idx_analyses_account_created'"
+        ).fetchone()
+        assert index is not None
+
+
+def test_pg_owner_migration_preserves_valid_legacy_history(repo):
+    saved = repo.create(_record())
+    with repo._connect() as conn:
+        conn.execute("ALTER TABLE analyses ALTER COLUMN account_id TYPE TEXT USING account_id::text")
+    with pytest.raises(RuntimeError, match="002_secure_existing_analyses"):
+        repo.ensure_schema()
+    with repo._connect() as conn:
+        conn.autocommit = True
+        conn.execute(_migration("002_secure_existing_analyses.sql"))
+    assert repo.get_by_account(saved.id, ALICE) == saved
+    with repo._connect() as conn:
+        result = conn.execute(
+            "SELECT a.atttypid::regtype::text AS owner_type, c.relrowsecurity AS rls "
+            "FROM pg_attribute a JOIN pg_class c ON a.attrelid = c.oid "
+            "WHERE c.oid = 'analyses'::regclass AND a.attname = 'account_id'"
+        ).fetchone()
+        assert result == {"owner_type": "uuid", "rls": True}
+
+
+def test_pg_owner_migration_rejects_invalid_uuid_without_data_loss(repo):
+    repo.create(_record())
+    with repo._connect() as conn:
+        conn.execute("ALTER TABLE analyses ALTER COLUMN account_id TYPE TEXT USING account_id::text")
+        conn.execute("UPDATE analyses SET account_id = %s", ("not-a-uuid",))
+    with pytest.raises(psycopg.Error):
+        with repo._connect() as conn:
+            conn.autocommit = True
+            conn.execute(_migration("002_secure_existing_analyses.sql"))
+    with repo._connect() as conn:
+        row = conn.execute("SELECT account_id FROM analyses WHERE id = 'an_fijo'").fetchone()
+        assert row["account_id"] == "not-a-uuid"
+        owner_type = conn.execute(
+            "SELECT atttypid::regtype::text AS type FROM pg_attribute "
+            "WHERE attrelid = 'analyses'::regclass AND attname = 'account_id'"
+        ).fetchone()
+        assert owner_type["type"] == "text"
+
+
+def test_pg_image_migration_restores_legacy_schema_and_is_repeatable(repo):
+    saved = repo.create(_record())
+    with repo._connect() as conn:
+        for column in ("image_path", "image_sha256", "image_mime_type"):
+            conn.execute(sql.SQL("ALTER TABLE analyses DROP COLUMN {}").format(sql.Identifier(column)))
+    with pytest.raises(RuntimeError, match="005_analysis_images"):
+        repo.require_image_schema()
+
+    for _ in range(2):
+        with repo._connect() as conn:
+            conn.autocommit = True
+            conn.execute(_migration("005_analysis_images.sql"))
+    repo.require_image_schema()
+    assert repo.get_by_account(saved.id, ALICE) == saved
+    assert _to_out(repo.get_by_account(saved.id, ALICE)).has_image is False
+    with repo._connect() as conn:
+        constraints = conn.execute(
+            "SELECT COUNT(*) AS count FROM pg_constraint "
+            "WHERE conrelid = 'analyses'::regclass AND conname = 'analyses_image_fields'"
+        ).fetchone()
+        assert constraints["count"] == 1
+
+
+@pytest.mark.parametrize("path,digest,mime", [
+    ("owner/example.jpg", None, "image/jpeg"),
+    ("owner/example.jpg", "not-a-sha256", "image/jpeg"),
+    ("owner/example.jpg", "a" * 64, "image/gif"),
+])
+def test_pg_image_constraint_rejects_incomplete_or_invalid_metadata(repo, path, digest, mime):
+    with repo._connect() as conn:
+        conn.autocommit = True
+        conn.execute(_migration("005_analysis_images.sql"))
+    record = _record()
+    record.image_path, record.image_sha256, record.image_mime_type = path, digest, mime
+    with pytest.raises(psycopg.errors.CheckViolation):
+        repo.create(record)
+    assert repo.list_by_account(ALICE, limit=10, offset=0)[1] == 0
+
+
+def test_pg_image_metadata_roundtrip_and_path_listing(repo):
+    with repo._connect() as conn:
+        conn.autocommit = True
+        conn.execute(_migration("005_analysis_images.sql"))
+    old = repo.create(_record("an_old"))
+    image = _record("an_image")
+    image.image_path = f"{ALICE}/{image.id}.jpg"
+    image.image_sha256 = "a" * 64
+    image.image_mime_type = "image/jpeg"
+    repo.create(image)
+
+    detail = repo.get_by_account(image.id, ALICE)
+    items, total = repo.list_by_account(ALICE, limit=10, offset=0)
+    assert total == 2
+    assert detail is not None
+    assert (detail.image_path, detail.image_sha256, detail.image_mime_type) == (
+        image.image_path, image.image_sha256, image.image_mime_type)
+    assert _to_out(detail).has_image is True
+    assert _to_out(repo.get_by_account(old.id, ALICE)).has_image is False
+    assert {item.id: item.image_path for item in items} == {
+        "an_old": None, "an_image": image.image_path}
+    assert repo.list_image_paths() == {image.image_path}
+    assert repo.get_by_account(image.id, BOB) is None

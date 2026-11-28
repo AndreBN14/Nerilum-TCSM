@@ -57,10 +57,10 @@ def test_documentation_responses_are_not_cached(tmp_path):
     assert docs_response.headers["cache-control"] == "no-store"
 
 
-def test_business_endpoints_are_not_marked_no_store(tmp_path):
+def test_health_is_not_cached(tmp_path):
     with TestClient(_app(tmp_path)) as client:
         response = client.get("/api/v1/health")
-    assert "cache-control" not in response.headers
+    assert response.headers["cache-control"] == "no-store"
 
 
 def test_openapi_exposes_category_enum_and_scores_properties(tmp_path):

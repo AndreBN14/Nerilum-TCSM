@@ -1,0 +1,17 @@
+Ejecución remota de etapa 1 (27-11-2026, UTC-05; sin JWT ni IDs privados)
+
+Comando: python -m pytest docs/pruebas-etapa-1/test_render.py -q -rs --disable-warnings
+Condiciones: JWT de dos cuentas de prueba y un ID de análisis de A con imagen;
+NERILUM_RUN_WRITE_TEST no definido.
+Resultado: 8 passed, 1 skipped in 6.46s
+Omisión: prueba de escritura activada por separado.
+
+Comando: python -m pytest docs/pruebas-etapa-1/test_render.py::test_replay_after_lost_response_is_idempotent -q -rs --disable-warnings
+Condiciones: JWT de A, JPEG de prueba, NERILUM_RUN_WRITE_TEST=1.
+Resultado: 1 passed in 8.71s
+Efecto: un registro de prueba nuevo en el historial de A; reintento HTTP 200
+con el mismo ID, sin segundo guardado.
+
+Suite local relacionada: pytest tests/test_auth.py tests/test_security.py
+tests/test_idempotency.py tests/test_preview_save.py tests/test_image_storage.py -q
+Resultado: 71 passed, 1 warning in 8.94s (ejecución anterior de la etapa).

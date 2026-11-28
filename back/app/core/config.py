@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     analysis_proof_secret: str = ""
     supabase_service_role_key: str = ""
     analysis_images_bucket: str = "analysis-images"
+    # Documentación interactiva: por defecto solo fuera de producción.
+    docs_enabled: bool | None = None
+    # Límite de solicitudes por token/IP; desactivado hasta validar en staging.
+    rate_limit_enabled: bool = False
+    rate_limit_requests: int = Field(default=120, ge=1)
+    rate_limit_window_seconds: int = Field(default=60, ge=1)
 
     @field_validator("seed_demo_account_id", mode="before")
     @classmethod
@@ -89,6 +95,14 @@ class Settings(BaseSettings):
     @property
     def use_postgres(self) -> bool:
         return bool(self.database_url and str(self.database_url).strip())
+
+    @property
+    def docs_available(self) -> bool:
+        """``DOCS_ENABLED`` explícito o, por defecto, fuera de producción."""
+
+        if self.docs_enabled is not None:
+            return self.docs_enabled
+        return self.app_env != "production"
 
     @property
     def resolved_issuer(self) -> str | None:

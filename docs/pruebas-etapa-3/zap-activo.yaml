@@ -1,0 +1,60 @@
+env:
+  contexts:
+    - name: nerilum-local-stage
+      urls:
+        - http://127.0.0.1:8010
+      includePaths:
+        - 'http://127\.0\.0\.1:8010/docs$'
+        - 'http://127\.0\.0\.1:8010/openapi\.json$'
+        - 'http://127\.0\.0\.1:8010/api/v1/health$'
+        - 'http://127\.0\.0\.1:8010/api/v1/auth/me$'
+        - 'http://127\.0\.0\.1:8010/api/v1/analyses(\?.*)?$'
+      excludePaths:
+        - 'http://127\.0\.0\.1:8010/api/v1/analyses/(preview|save|save-with-image).*'
+        - 'http://127\.0\.0\.1:8010/api/v1/analyses/[^?]+/image.*'
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: requestor
+    requests:
+      - url: http://127.0.0.1:8010/docs
+        method: GET
+        responseCode: 200
+      - url: http://127.0.0.1:8010/openapi.json
+        method: GET
+        responseCode: 200
+      - url: http://127.0.0.1:8010/api/v1/health
+        method: GET
+        responseCode: 200
+      - url: http://127.0.0.1:8010/api/v1/auth/me
+        method: GET
+        responseCode: 200
+      - url: http://127.0.0.1:8010/api/v1/analyses?limit=1
+        method: GET
+        responseCode: 200
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: activeScan
+    parameters:
+      context: nerilum-local-stage
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 8
+      delayInMs: 10
+      threadPerHost: 2
+      maxAlertsPerRule: 10
+    policyDefinition:
+      defaultStrength: Low
+      defaultThreshold: Low
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: ${ZAP_REPORT_DIR}
+      reportFile: zap-activo.json
+      reportTitle: Nerilum API - active scan local staging
+      displayReport: false

@@ -1,0 +1,116 @@
+[
+  {
+    "name": "list",
+    "concurrency": 1,
+    "requests": 30,
+    "errors": 0,
+    "elapsed_s": 0.9,
+    "throughput_rps": 33.33,
+    "latency_ms": {
+      "avg": 29.96,
+      "p50": 23.55,
+      "p95": 47.29,
+      "p99": 47.48,
+      "max": 47.48
+    },
+    "cpu_percent_of_one_core": 45.1,
+    "rss_mib": 41.7,
+    "private_mib": 406.8,
+    "threads": 13
+  },
+  {
+    "name": "list",
+    "concurrency": 10,
+    "requests": 100,
+    "errors": 0,
+    "elapsed_s": 1.29,
+    "throughput_rps": 77.53,
+    "latency_ms": {
+      "avg": 122.78,
+      "p50": 114.71,
+      "p95": 183.49,
+      "p99": 215.47,
+      "max": 215.47
+    },
+    "cpu_percent_of_one_core": 175.7,
+    "rss_mib": 91.2,
+    "private_mib": 407.7,
+    "threads": 22
+  },
+  {
+    "name": "list",
+    "concurrency": 50,
+    "requests": 300,
+    "errors": 0,
+    "elapsed_s": 3.74,
+    "throughput_rps": 80.21,
+    "latency_ms": {
+      "avg": 579.09,
+      "p50": 582.94,
+      "p95": 853.55,
+      "p99": 903.29,
+      "max": 922.55
+    },
+    "cpu_percent_of_one_core": 200.9,
+    "rss_mib": 116.2,
+    "private_mib": 422.4,
+    "threads": 43
+  },
+  {
+    "name": "preview",
+    "concurrency": 1,
+    "requests": 30,
+    "errors": 0,
+    "elapsed_s": 0.3,
+    "throughput_rps": 100.92,
+    "latency_ms": {
+      "avg": 9.87,
+      "p50": 9.98,
+      "p95": 12.0,
+      "p99": 12.66,
+      "max": 12.66
+    },
+    "cpu_percent_of_one_core": 488.8,
+    "rss_mib": 118.8,
+    "private_mib": 424.8,
+    "threads": 43
+  },
+  {
+    "name": "preview",
+    "concurrency": 10,
+    "requests": 100,
+    "errors": 0,
+    "elapsed_s": 0.61,
+    "throughput_rps": 164.64,
+    "latency_ms": {
+      "avg": 58.98,
+      "p50": 59.81,
+      "p95": 73.67,
+      "p99": 78.0,
+      "max": 78.0
+    },
+    "cpu_percent_of_one_core": 553.1,
+    "rss_mib": 129.6,
+    "private_mib": 425.3,
+    "threads": 43
+  },
+  {
+    "name": "image",
+    "concurrency": 10,
+    "requests": 100,
+    "errors": 0,
+    "elapsed_s": 0.95,
+    "throughput_rps": 105.71,
+    "latency_ms": {
+      "avg": 92.08,
+      "p50": 91.89,
+      "p95": 118.74,
+      "p99": 135.58,
+      "max": 135.58
+    },
+    "cpu_percent_of_one_core": 242.8,
+    "rss_mib": 129.7,
+    "private_mib": 425.4,
+    "threads": 43
+  }
+]

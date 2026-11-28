@@ -7,6 +7,11 @@ from starlette.exceptions import HTTPException
 
 from app.schemas.error import ErrorDetail, ErrorResponse
 
+try:  # psycopg solo se necesita cuando el backend usa PostgreSQL.
+    import psycopg
+except ImportError:  # pragma: no cover - entorno mínimo sin PostgreSQL
+    psycopg = None
+
 logger = logging.getLogger("nerilum")
 
 # Códigos por defecto para las HTTPException que no traen uno explícito.
@@ -73,6 +78,30 @@ def register_error_handlers(app: FastAPI) -> None:
             str(exc.detail),
             headers=headers,
         )
+
+    if psycopg is not None:
+
+        async def database_unavailable(
+            request: Request, exc: Exception
+        ) -> JSONResponse:
+            """Una base caída es indisponibilidad temporal, no un error interno."""
+
+            logger.warning(
+                "PostgreSQL no disponible en %s %s",
+                request.method,
+                request.url.path,
+            )
+            settings = getattr(request.app.state, "settings", None)
+            retry = settings.retry_after_seconds if settings else 5
+            return error_response(
+                503,
+                "service_unavailable",
+                "Servicio temporalmente no disponible.",
+                headers={"Retry-After": str(retry)},
+            )
+
+        app.add_exception_handler(psycopg.OperationalError, database_unavailable)
+        app.add_exception_handler(psycopg.InterfaceError, database_unavailable)
 
     @app.exception_handler(Exception)
     async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:

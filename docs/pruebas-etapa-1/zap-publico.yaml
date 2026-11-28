@@ -1,0 +1,35 @@
+# Solo solicitudes GET públicas y escaneo PASIVO. No se entregan JWT a ZAP.
+# Requiere ZAP_REPORT_DIR con ruta absoluta local para el reporte.
+env:
+  contexts:
+    - name: nerilum-publico
+      urls:
+        - https://nerilum-tcsm.onrender.com
+      includePaths:
+        - 'https://nerilum-tcsm\.onrender\.com/(docs|openapi\.json|api/v1/health)$'
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: requestor
+    requests:
+      - url: https://nerilum-tcsm.onrender.com/docs
+        method: GET
+        responseCode: 200
+      - url: https://nerilum-tcsm.onrender.com/openapi.json
+        method: GET
+        responseCode: 200
+      - url: https://nerilum-tcsm.onrender.com/api/v1/health
+        method: GET
+        responseCode: 200
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: ${ZAP_REPORT_DIR}
+      reportFile: zap-public.json
+      reportTitle: Nerilum API - revision pasiva de rutas publicas
+      displayReport: false
