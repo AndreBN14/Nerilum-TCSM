@@ -333,13 +333,20 @@ class _NerilumAppState extends State<NerilumApp> {
         tokenHash: tokenHash,
       );
       if (!mounted) return;
-      if (otpType == OtpType.signup) {
+      if (otpType == OtpType.recovery) {
+        // verifyOTP con recovery puede emitir signedIn en lugar de
+        // passwordRecovery según la versión del SDK. Navegar explícitamente
+        // en lugar de depender del evento para garantizar el comportamiento.
+        _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/reset-password',
+          (_) => false,
+        );
+      } else if (otpType == OtpType.signup) {
         await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
           '/email-verified',
           (_) => false,
         );
       }
-      // recovery: el listener de sesión dirige a /reset-password vía `amr`.
     } catch (_) {
       if (!mounted) return;
       await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
