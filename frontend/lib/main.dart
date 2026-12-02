@@ -273,12 +273,23 @@ class _NerilumAppState extends State<NerilumApp> {
     // este flujo se maneja manualmente con verifyOTP.
     if (_dependencies.accountRepository is SupabaseAccountRepository) {
       final appLinks = AppLinks();
+      // getInitialLink y uriLinkStream pueden entregar el mismo URI:
+      // getInitialLink para cold start, uriLinkStream para warm start.
+      // Se usa un Set para procesar cada token_hash una sola vez.
+      final processedTokens = <String>{};
+
+      Future<void> handleOnce(Uri uri) {
+        final token = uri.queryParameters['token_hash'];
+        if (token != null && !processedTokens.add(token)) return Future.value();
+        return _handleAuthDeepLink(uri);
+      }
+
       _authLinkSubscription = appLinks.uriLinkStream.listen(
-        (uri) => unawaited(_handleAuthDeepLink(uri)),
+        (uri) => unawaited(handleOnce(uri)),
       );
       unawaited(
         appLinks.getInitialLink().then((uri) {
-          if (uri != null) return _handleAuthDeepLink(uri);
+          if (uri != null) return handleOnce(uri);
         }),
       );
     }
