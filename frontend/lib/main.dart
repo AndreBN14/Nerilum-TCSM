@@ -187,11 +187,25 @@ class _NerilumAppState extends State<NerilumApp> {
       _authSubscription = auth.onAuthStateChange.listen(
         (state) {
           if (!mounted) return;
+          // initialSession: se emite al arrancar con sesión persistida.
+          // Si esa sesión es de recovery (el usuario abrió el deep link y
+          // el SDK la guardó), navegar a /reset-password.
+          if (state.event == AuthChangeEvent.initialSession &&
+              state.session != null &&
+              isRecoverySession(state.session!)) {
+            _handlingRecoveryLink = false;
+            _dependencies.sessionController.markVerified(
+              state.session!.user.id,
+            );
+            _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+              '/reset-password',
+              (_) => false,
+            );
+            return;
+          }
           if ((state.event == AuthChangeEvent.signedIn ||
                   state.event == AuthChangeEvent.tokenRefreshed) &&
               state.session != null) {
-            // No marcar verified ni interferir si estamos procesando un
-            // deep link de recovery: _handleAuthDeepLink ya navega.
             if (_handlingRecoveryLink) return;
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
@@ -233,9 +247,8 @@ class _NerilumAppState extends State<NerilumApp> {
               if (_handlingRecoveryLink) return;
               // Reconecta SSE con el nuevo token del usuario.
               widget.accountEventsSource?.start();
-              // Sesión de recuperación (enlace "olvidé mi contraseña"): no
-              // entra a la app con ella; dirige a la pantalla de nueva
-              // contraseña hasta completar el restablecimiento (claim `amr`).
+              // Sesión de recuperación: siempre verificar, ya sea que venga
+              // de un deep link o restaurada desde localStorage al arrancar.
               final session =
                   _dependencies.accountRepository is SupabaseAccountRepository
                   ? Supabase.instance.client.auth.currentSession
