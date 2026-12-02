@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/nerilum_theme.dart';
+import '../../core/utils/recovery_session.dart';
+import '../../data/repositories/supabase_account_repository.dart';
 import '../widgets/brand_backdrop.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -32,9 +35,28 @@ class _SplashScreenState extends State<SplashScreen>
 
   void _goToWelcome() {
     if (!mounted) return;
-    final session = AppScope.of(context).accountRepository.currentAccount;
-    Navigator.of(context)
-        .pushReplacementNamed(session == null ? '/welcome' : '/app');
+    // Si el navigator ya navegó fuera de esta pantalla (por ejemplo,
+    // _authSubscription procesó un passwordRecovery y ya está en
+    // /reset-password), no intentar navegar de nuevo.
+    final currentRoute = ModalRoute.of(context);
+    if (currentRoute == null || !currentRoute.isCurrent) return;
+
+    final repo = AppScope.of(context).accountRepository;
+    final session = repo.currentAccount;
+    if (session != null) {
+      // Si la sesión activa es de recuperación de contraseña, ir directamente
+      // a la pantalla de nueva contraseña en lugar de entrar a la app.
+      final supabaseSession = repo is SupabaseAccountRepository
+          ? Supabase.instance.client.auth.currentSession
+          : null;
+      if (supabaseSession != null && isRecoverySession(supabaseSession)) {
+        Navigator.of(context).pushReplacementNamed('/reset-password');
+        return;
+      }
+      Navigator.of(context).pushReplacementNamed('/app');
+    } else {
+      Navigator.of(context).pushReplacementNamed('/welcome');
+    }
   }
 
   @override
