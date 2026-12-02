@@ -1,20 +1,15 @@
-name: Sync APK to Public Repository
+name: Actualizar descarga en landing
 
-# Solo se dispara manualmente desde la UI de GitHub Actions.
-# Esto da control total sobre cuando se expone la APK al publico.
+# Se dispara manualmente. Da control total sobre cuándo se expone el APK.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag a publicar (ej: v1.2.3). Si se deja vacio, se usa el ultimo release."
-        required: false
-        default: ""
-      release_notes:
-        description: "Notas del release para el repo publico (opcional)."
+        description: "Tag a publicar (ej: v1.2.3). Si se deja vacío, se usa el último release."
         required: false
         default: ""
       confirm:
-        description: "Escribe CONFIRMAR para proceder con la publicacion publica."
+        description: "Escribe CONFIRMAR para proceder."
         required: true
         default: ""
 
@@ -22,27 +17,26 @@ permissions:
   contents: read
 
 jobs:
-  sync:
-    name: Copiar nerilum.apk al repo publico
+  update-landing:
+    name: Actualizar enlace en nerilum-landing
     runs-on: ubuntu-latest
 
     steps:
       # -----------------------------------------------------------------------
-      # 0. Validar confirmacion explicita antes de hacer cualquier cosa
+      # 0. Validar confirmación explícita
       # -----------------------------------------------------------------------
       - name: Validar confirmacion
         env:
           CONFIRM: ${{ inputs.confirm }}
         run: |
           if [[ "${CONFIRM}" != "CONFIRMAR" ]]; then
-            echo "::error::Debes escribir exactamente 'CONFIRMAR' en el campo confirm para proceder."
-            echo "::error::La APK NO fue publicada."
+            echo "::error::Debes escribir exactamente 'CONFIRMAR' para proceder."
             exit 1
           fi
-          echo "Confirmacion recibida. Procediendo con la publicacion."
+          echo "Confirmacion recibida."
 
       # -----------------------------------------------------------------------
-      # 1. Resolver el tag a sincronizar
+      # 1. Resolver el tag objetivo
       # -----------------------------------------------------------------------
       - name: Resolver tag objetivo
         id: resolve_tag
@@ -64,7 +58,7 @@ jobs:
                     --json tagName \
                     --jq '.[0].tagName')"
             if [[ -z "${TAG}" ]]; then
-              echo "::error::No se encontro ningun release publicado en ${GITHUB_REPOSITORY}."
+              echo "::error::No se encontro ningun release en ${GITHUB_REPOSITORY}."
               exit 1
             fi
             echo "Ultimo release encontrado: ${TAG}"
@@ -73,10 +67,9 @@ jobs:
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
       # -----------------------------------------------------------------------
-      # 2. Verificar que el release tenga el asset nerilum.apk
+      # 2. Verificar que el release tiene el asset nerilum.apk
       # -----------------------------------------------------------------------
-      - name: Verificar asset nerilum.apk en el release
-        id: verify_asset
+      - name: Verificar asset nerilum.apk
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.resolve_tag.outputs.tag }}
@@ -89,103 +82,57 @@ jobs:
                         --jq '.assets[] | select(.name == "nerilum.apk") | .url')"
 
           if [[ -z "${ASSET_URL}" ]]; then
-            echo "::error::El release ${TAG} de ${GITHUB_REPOSITORY} no contiene un asset llamado 'nerilum.apk'."
+            echo "::error::El release ${TAG} no contiene nerilum.apk."
             exit 1
           fi
 
-          echo "Asset encontrado: ${ASSET_URL}"
-          echo "asset_url=${ASSET_URL}" >> "${GITHUB_OUTPUT}"
+          echo "Asset verificado: ${ASSET_URL}"
 
       # -----------------------------------------------------------------------
-      # 3. Descargar el APK desde el release privado
+      # 3. Actualizar el href en nerilum-landing
       # -----------------------------------------------------------------------
-      - name: Descargar nerilum.apk
+      - name: Actualizar enlace de descarga en nerilum-landing
         env:
-          GH_TOKEN: ${{ github.token }}
+          LANDING_PAT: ${{ secrets.PUBLIC_REPO_PAT }}
           TAG: ${{ steps.resolve_tag.outputs.tag }}
         run: |
           set -euo pipefail
-          mkdir -p dist
 
-          gh release download "${TAG}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --pattern "nerilum.apk" \
-            --dir dist
+          LANDING_REPO="carlos-cas3/nerilum-landing"
+          LANDING_FILE="src/sections/descarga.html"
+          NEW_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/nerilum.apk"
 
-          if [[ ! -s dist/nerilum.apk ]]; then
-            echo "::error::La descarga de nerilum.apk produjo un archivo vacio o no existe."
+          if [[ -z "${LANDING_PAT}" ]]; then
+            echo "::error::El secreto PUBLIC_REPO_PAT no esta configurado."
             exit 1
           fi
 
-          echo "APK descargado correctamente: $(du -sh dist/nerilum.apk | cut -f1)"
+          git clone "https://x-access-token:${LANDING_PAT}@github.com/${LANDING_REPO}.git" landing
+          cd landing
 
-      # -----------------------------------------------------------------------
-      # 4. Publicar / actualizar el release en el repo publico
-      #    usando el PAT que ese repo publico provee como secreto.
-      # -----------------------------------------------------------------------
-      - name: Publicar nerilum.apk en el repositorio publico
-        env:
-          # Secreto provisto por el repositorio publico.
-          # Configurar en: Settings > Secrets and variables > Actions > New repository secret
-          PUBLIC_REPO_PAT: ${{ secrets.PUBLIC_REPO_PAT }}
-          # Nombre completo del repositorio publico, ej: "MiOrg/nerilum-releases"
-          PUBLIC_REPO: ${{ vars.PUBLIC_REPO }}
-          TAG: ${{ steps.resolve_tag.outputs.tag }}
-          INPUT_NOTES: ${{ inputs.release_notes }}
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${PUBLIC_REPO_PAT}" ]]; then
-            echo "::error::El secreto PUBLIC_REPO_PAT no esta configurado. Agregalo en Settings > Secrets."
-            exit 1
-          fi
-          if [[ -z "${PUBLIC_REPO}" ]]; then
-            echo "::error::La variable PUBLIC_REPO no esta configurada. Agregala en Settings > Variables (ej: MiOrg/nerilum-releases)."
+          if [[ ! -f "${LANDING_FILE}" ]]; then
+            echo "::error::No se encontro ${LANDING_FILE} en ${LANDING_REPO}."
             exit 1
           fi
 
-          export GH_TOKEN="${PUBLIC_REPO_PAT}"
+          # Reemplaza cualquier URL de descarga de nerilum.apk con la nueva
+          sed -i \
+            "s|https://github\.com/[^\"']*/releases/download/[^\"']*/nerilum\.apk|${NEW_URL}|g" \
+            "${LANDING_FILE}"
 
-          if ! gh repo view "${PUBLIC_REPO}" --json name > /dev/null 2>&1; then
-            echo "::error::El PAT no tiene acceso al repositorio publico '${PUBLIC_REPO}'. Verifica los permisos (scope: contents:write)."
+          if ! grep -q "${NEW_URL}" "${LANDING_FILE}"; then
+            echo "::error::No se encontro ningun enlace de nerilum.apk en ${LANDING_FILE} para reemplazar."
             exit 1
           fi
 
-          if gh release view "${TAG}" --repo "${PUBLIC_REPO}" > /dev/null 2>&1; then
-            echo "Release ${TAG} ya existe en ${PUBLIC_REPO}. Actualizando asset..."
-            gh release upload "${TAG}" \
-              --repo "${PUBLIC_REPO}" \
-              --clobber \
-              dist/nerilum.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet; then
+            echo "El enlace ya apuntaba a ${TAG}, no hay cambios."
           else
-            echo "Creando release ${TAG} en ${PUBLIC_REPO}..."
-            NOTES="${INPUT_NOTES:-Nerilum ${TAG}}"
-            gh release create "${TAG}" \
-              --repo "${PUBLIC_REPO}" \
-              --title "Nerilum ${TAG}" \
-              --notes "${NOTES}" \
-              dist/nerilum.apk
-          fi
-
-          echo "nerilum.apk publicado correctamente en ${PUBLIC_REPO} (${TAG})"
-
-      # -----------------------------------------------------------------------
-      # 5. Verificar que el asset sea accesible publicamente
-      # -----------------------------------------------------------------------
-      - name: Verificar acceso publico al asset
-        env:
-          PUBLIC_REPO: ${{ vars.PUBLIC_REPO }}
-          TAG: ${{ steps.resolve_tag.outputs.tag }}
-        run: |
-          set -euo pipefail
-
-          DOWNLOAD_URL="https://github.com/${PUBLIC_REPO}/releases/download/${TAG}/nerilum.apk"
-          echo "Verificando acceso a: ${DOWNLOAD_URL}"
-
-          HTTP_STATUS="$(curl -sI -o /dev/null -w '%{http_code}' -L "${DOWNLOAD_URL}" --max-time 15 || true)"
-
-          if [[ "${HTTP_STATUS}" == "200" ]]; then
-            echo "Asset accesible publicamente (HTTP ${HTTP_STATUS})."
-          else
-            echo "::warning::El asset respondio con HTTP ${HTTP_STATUS}. Es posible que aun no este indexado o que el repo sea privado."
+            git add "${LANDING_FILE}"
+            git commit -m "chore: actualizar descarga a ${TAG}"
+            git push
+            echo "Landing actualizada: ${NEW_URL}"
           fi
