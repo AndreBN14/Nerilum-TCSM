@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/auth_configuration.dart';
 import '../viewmodels/auth_view_model.dart';
 import '../../core/theme/nerilum_theme.dart';
 import '../widgets/brand_backdrop.dart';
@@ -51,6 +52,92 @@ class _AuthScreenState extends State<AuthScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Hoja inferior con el flujo de recuperación: campo de correo propio y
+  /// envío del enlace con el deep link de la app. El enlace llega a
+  /// `app.nerilum://auth-callback` y el gate dirige a la nueva contraseña.
+  void _showForgotPasswordSheet(AuthViewModel vm) {
+    final emailCtrl = TextEditingController(text: _email.text);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final colors = NerilumPalette.of(sheetContext);
+        return AnimatedBuilder(
+          animation: vm,
+          builder: (context, _) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              24,
+              20,
+              MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Recuperar contraseña',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Te enviaremos un enlace para definir una nueva contraseña.',
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(
+                    labelText: 'Correo electrónico',
+                    prefixIcon: Icon(Icons.mail_outline),
+                  ),
+                ),
+                if (vm.error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    vm.error!,
+                    style: TextStyle(color: colors.error, fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: vm.busy
+                      ? null
+                      : () async {
+                          final sent = await vm.forgotPassword(
+                            emailCtrl.text.trim(),
+                            const AuthConfiguration().webBridgeRedirect,
+                          );
+                          if (!sheetContext.mounted) return;
+                          if (sent) {
+                            Navigator.of(sheetContext).pop();
+                            _message(
+                              'Te enviamos un correo para restablecer tu '
+                              'contraseña. Revisa también el spam.',
+                            );
+                          }
+                        },
+                  child: vm.busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : const Text('Enviar enlace'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _submit(AuthViewModel vm) async {
@@ -307,9 +394,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () => _message(
-                              'Recuperación de contraseña disponible al conectar el backend.',
-                            ),
+                            onPressed: vm.isDemo
+                                ? () => _message(
+                                    'Recuperación de contraseña disponible al conectar el backend.',
+                                  )
+                                : () => _showForgotPasswordSheet(vm),
                             child: const Text('¿Olvidaste tu contraseña?'),
                           ),
                         ),

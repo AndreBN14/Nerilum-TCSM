@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
+import 'package:app_links/app_links.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app_dependencies.dart';
 import 'app/auth_configuration.dart';
 import 'app/api_configuration.dart';
 import 'data/datasources/http_analysis_data_source.dart';
+import 'data/datasources/http_account_events_data_source.dart';
 import 'data/datasources/connectivity_data_source.dart';
 import 'data/repositories/http_analysis_repository.dart';
 import 'data/datasources/supabase_account_data_source.dart';
@@ -18,10 +20,13 @@ import 'domain/repositories/analysis_repository.dart';
 import 'app/app_scope.dart';
 import 'domain/models/appearance.dart';
 import 'domain/models/account.dart';
+import 'core/utils/recovery_session.dart';
 import 'presentation/views/auth_screen.dart';
 import 'presentation/views/app_shell.dart';
 import 'presentation/views/splash_screen.dart';
 import 'presentation/views/welcome_screen.dart';
+import 'presentation/views/reset_password_view.dart';
+import 'presentation/views/email_verified_view.dart';
 import 'core/theme/nerilum_theme.dart';
 
 Future<void> main() async {
@@ -29,6 +34,7 @@ Future<void> main() async {
   const config = AuthConfiguration();
   const apiConfig = ApiConfiguration();
   AppDependencies dependencies;
+  HttpAccountEventsDataSource? pendingAccountEventsSource;
   try {
     config.validate();
     apiConfig.validate(authMode: config.mode);
@@ -59,9 +65,30 @@ Future<void> main() async {
               defaultTargetPlatform == TargetPlatform.android
           ? EncryptedPendingAnalysisRepository()
           : null;
+      final accountEventsSource =
+          analysisSource != null && !kIsWeb
+          ? HttpAccountEventsDataSource(
+              baseUri: apiConfig.baseUri,
+              accessToken: () async {
+                try {
+                  var session = client.auth.currentSession;
+                  if (session != null && session.isExpired) {
+                    session = (await client.auth.refreshSession()).session;
+                  }
+                  return session?.accessToken;
+                } on AuthRetryableFetchException {
+                  return null;
+                }
+              },
+            )
+          : null;
       dependencies = AppDependencies(
         accounts: SupabaseAccountRepository(
-          SupabaseAccountDataSource(Supabase.instance.client, config.redirect),
+          SupabaseAccountDataSource(
+            Supabase.instance.client,
+            config.redirect,
+            webBridgeRedirect: config.webBridgeRedirect,
+          ),
         ),
         analysis: analysisSource == null
             ? const UnconfiguredAnalysisRepository()
@@ -74,8 +101,16 @@ Future<void> main() async {
         onDispose: () {
           analysisSource?.close();
           if (pendingSource != null) unawaited(pendingSource.close());
+          unawaited(accountEventsSource?.dispose());
         },
       );
+      // Inicia la escucha SSE solo si hay sesión activa al arrancar.
+      if (accountEventsSource != null &&
+          client.auth.currentSession != null) {
+        accountEventsSource.start();
+      }
+      // Guardamos la referencia para usarla en _NerilumAppState.
+      pendingAccountEventsSource = accountEventsSource;
     } else {
       dependencies = AppDependencies();
     }
@@ -95,7 +130,11 @@ Future<void> main() async {
     return;
   }
   await dependencies.restoreLocalState();
-  runApp(NerilumApp(dependencies: dependencies, disposeDependencies: true));
+  runApp(NerilumApp(
+    dependencies: dependencies,
+    disposeDependencies: true,
+    accountEventsSource: pendingAccountEventsSource,
+  ));
   if (dependencies.usesRemoteAnalysis &&
       dependencies.accountRepository.currentAccount != null) {
     unawaited(dependencies.mainViewModel.refreshHistory());
@@ -109,12 +148,14 @@ class NerilumApp extends StatefulWidget {
     this.initialLightMode = false,
     this.saveLightMode,
     this.disposeDependencies = false,
+    this.accountEventsSource,
   });
 
   final AppDependencies? dependencies;
   final bool initialLightMode;
   final Future<void> Function(bool)? saveLightMode;
   final bool disposeDependencies;
+  final HttpAccountEventsDataSource? accountEventsSource;
 
   @override
   State<NerilumApp> createState() => _NerilumAppState();
@@ -124,6 +165,8 @@ class _NerilumAppState extends State<NerilumApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<Account?>? _sessionSubscription;
   StreamSubscription<AuthState>? _authSubscription;
+  StreamSubscription<Uri>? _authLinkSubscription;
+  StreamSubscription<bool>? _accountDeletedSubscription;
 
   @override
   void initState() {
@@ -168,6 +211,22 @@ class _NerilumAppState extends State<NerilumApp> {
               _dependencies.sessionController.restore(account.id);
             }
             if (account != null) {
+              // Reconecta SSE con el nuevo token del usuario.
+              widget.accountEventsSource?.start();
+              // Sesión de recuperación (enlace "olvidé mi contraseña"): no
+              // entra a la app con ella; dirige a la pantalla de nueva
+              // contraseña hasta completar el restablecimiento (claim `amr`).
+              final session =
+                  _dependencies.accountRepository is SupabaseAccountRepository
+                  ? Supabase.instance.client.auth.currentSession
+                  : null;
+              if (session != null && isRecoverySession(session)) {
+                _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+                  '/reset-password',
+                  (_) => false,
+                );
+                return;
+              }
               _dependencies.mainViewModel.clearSessionState();
               _dependencies.mainViewModel.refreshHistory();
               _dependencies.mainViewModel.loadPending();
@@ -189,6 +248,102 @@ class _NerilumAppState extends State<NerilumApp> {
             // un signedOut explícito del SDK.
           },
         );
+    // Enlaces de correo con token_hash (plantillas personalizadas con
+    // {{ .RedirectTo }}): el SDK solo procesa code/access_token, así que
+    // este flujo se maneja manualmente con verifyOTP.
+    if (_dependencies.accountRepository is SupabaseAccountRepository) {
+      final appLinks = AppLinks();
+      _authLinkSubscription = appLinks.uriLinkStream.listen(
+        (uri) => unawaited(_handleAuthDeepLink(uri)),
+      );
+      unawaited(
+        appLinks.getInitialLink().then((uri) {
+          if (uri != null) return _handleAuthDeepLink(uri);
+        }),
+      );
+    }
+
+    // Suscripción SSE: el backend notifica account_deleted en tiempo real
+    // cuando la cuenta es eliminada desde el portal web.
+    if (widget.accountEventsSource != null) {
+      _accountDeletedSubscription = widget.accountEventsSource!.deletedEvents
+          .listen((_) {
+            if (!mounted) return;
+            // Cierra sesión localmente de forma limpia: limpia el estado,
+            // navega a la bienvenida y muestra un aviso al usuario.
+            _dependencies.sessionController.signOut();
+            _dependencies.mainViewModel.clearSessionState();
+            _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+              '/welcome',
+              (_) => false,
+            );
+            ScaffoldMessenger.maybeOf(_navigatorKey.currentContext!)
+              ?..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Tu cuenta ha sido eliminada. '
+                    'Se ha cerrado sesión automáticamente.',
+                  ),
+                  duration: Duration(seconds: 6),
+                ),
+              );
+          });
+    }
+  }
+
+  /// Procesa el enlace de correo con `token_hash` + `type`.
+  ///
+  /// No usa el verifier de PKCE, por lo que pedir otro tipo de correo no
+  /// invalida este enlace. El éxito emite `passwordRecovery` (recuperación,
+  /// el gate dirige a la nueva contraseña vía `amr`) o `signedIn`
+  /// (registro, se muestra la pantalla de correo verificado); el fallo
+  /// vuelve al login con un aviso.
+  Future<void> _handleAuthDeepLink(Uri uri) async {
+    if (!mounted) return;
+    final tokenHash = uri.queryParameters['token_hash'];
+    final type = uri.queryParameters['type'];
+    if (tokenHash == null || type == null) return;
+    final otpType = switch (type) {
+      'recovery' => OtpType.recovery,
+      'signup' => OtpType.signup,
+      _ => null,
+    };
+    if (otpType == null) return;
+    // Capturado antes de los awaits para no cruzar contextos asíncronos.
+    final messenger = _navigatorKey.currentContext != null
+        ? ScaffoldMessenger.maybeOf(_navigatorKey.currentContext!)
+        : null;
+    try {
+      await Supabase.instance.client.auth.verifyOTP(
+        type: otpType,
+        tokenHash: tokenHash,
+      );
+      if (!mounted) return;
+      if (otpType == OtpType.signup) {
+        await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/email-verified',
+          (_) => false,
+        );
+      }
+      // recovery: el listener de sesión dirige a /reset-password vía `amr`.
+    } catch (_) {
+      if (!mounted) return;
+      await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        '/login',
+        (_) => false,
+      );
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'El enlace ya no es válido. Vuelve a solicitarlo '
+              'e inténtalo de nuevo.',
+            ),
+          ),
+        );
+    }
   }
 
   late final AppDependencies _dependencies =
@@ -204,6 +359,8 @@ class _NerilumAppState extends State<NerilumApp> {
   void dispose() {
     _sessionSubscription?.cancel();
     _authSubscription?.cancel();
+    _authLinkSubscription?.cancel();
+    _accountDeletedSubscription?.cancel();
     if (widget.dependencies == null || widget.disposeDependencies) {
       _dependencies.dispose();
     }
@@ -259,6 +416,8 @@ class _NerilumAppState extends State<NerilumApp> {
               '/login': (_) => const AuthScreen(mode: AuthMode.login),
               '/register': (_) => const AuthScreen(mode: AuthMode.register),
               '/app': (_) => const AppShell(),
+              '/reset-password': (_) => const ResetPasswordView(),
+              '/email-verified': (_) => const EmailVerifiedView(),
             },
           );
         },

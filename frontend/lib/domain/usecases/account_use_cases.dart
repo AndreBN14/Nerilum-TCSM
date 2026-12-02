@@ -34,6 +34,19 @@ class ResendConfirmation {
       repository.resendConfirmation(email.trim());
 }
 
+class RequestPasswordReset {
+  const RequestPasswordReset(this.repository);
+  final AccountRepository repository;
+  Future<void> call(String email, String redirectTo) =>
+      repository.resetPassword(email.trim(), redirectTo);
+}
+
+class UpdatePassword {
+  const UpdatePassword(this.repository);
+  final AccountRepository repository;
+  Future<void> call(String newPassword) => repository.updatePassword(newPassword);
+}
+
 /// Expone las capacidades de autenticación del repositorio sin que el
 /// ViewModel deba conocer la implementación concreta.
 class GetAuthCapabilities {

@@ -31,6 +31,12 @@ class SupabaseAccountRepository extends AccountRepository {
   @override
   Future<void> resendConfirmation(String email) => source.resend(email);
   @override
+  Future<void> resetPassword(String email, String redirectTo) =>
+      source.resetPassword(email, redirectTo);
+  @override
+  Future<void> updatePassword(String newPassword) =>
+      source.updatePassword(newPassword);
+  @override
   Future<void> logout() async {
     try {
       await source.client.auth.signOut();
