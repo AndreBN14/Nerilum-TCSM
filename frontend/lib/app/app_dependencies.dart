@@ -168,6 +168,7 @@ class AppDependencies {
     loginAccount: LoginAccount(accountRepository),
     registerAccount: RegisterAccount(accountRepository),
     resendConfirmation: ResendConfirmation(accountRepository),
+    requestPasswordReset: RequestPasswordReset(accountRepository),
     authCapabilities: GetAuthCapabilities(accountRepository),
   );
 

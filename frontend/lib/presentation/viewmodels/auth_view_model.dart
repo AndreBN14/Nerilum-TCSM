@@ -7,12 +7,14 @@ class AuthViewModel extends ChangeNotifier {
     required this.loginAccount,
     required this.registerAccount,
     required this.resendConfirmation,
+    required this.requestPasswordReset,
     required this.authCapabilities,
   });
 
   final LoginAccount loginAccount;
   final RegisterAccount registerAccount;
   final ResendConfirmation resendConfirmation;
+  final RequestPasswordReset requestPasswordReset;
   final GetAuthCapabilities authCapabilities;
 
   bool get isDemo => authCapabilities.isDemo;
@@ -34,6 +36,25 @@ class AuthViewModel extends ChangeNotifier {
     } catch (_) {
       error =
           'No se pudo reenviar el correo. Espera unos minutos e inténtalo de nuevo.';
+      return false;
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Solicita el correo de recuperación con el deep link de la app.
+  Future<bool> forgotPassword(String email, String redirectTo) async {
+    if (busy) return false;
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await requestPasswordReset(email, redirectTo);
+      return true;
+    } catch (_) {
+      error =
+          'No se pudo enviar el correo. Espera unos minutos e inténtalo de nuevo.';
       return false;
     } finally {
       busy = false;

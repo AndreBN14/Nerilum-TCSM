@@ -7,12 +7,24 @@ class AuthConfiguration {
       'AUTH_REDIRECT_URL',
       defaultValue: 'app.nerilum://auth-callback',
     ),
+    this.webPortalUrl = const String.fromEnvironment(
+      'WEB_PORTAL_URL',
+      defaultValue: 'https://nerilum-tcsm-frontend.vercel.app',
+    ),
   });
 
   final String mode;
   final String url;
   final String key;
   final String redirect;
+  final String webPortalUrl;
+
+  /// Página puente del portal web: los enlaces de los correos enviados por
+  /// la app móvil aterrizan aquí, porque los clientes de correo bloquean
+  /// los esquemas personalizados. La página entrega el token a la app.
+  String get webBridgeRedirect =>
+      '${webPortalUrl.replaceAll(RegExp(r'/+$'), '')}/auth-bridge';
+
   bool get isSupabase => mode == 'supabase';
 
   void validate() {
