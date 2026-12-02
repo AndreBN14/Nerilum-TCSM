@@ -17,6 +17,10 @@ import 'web_portal_shell.dart';
 ///   flutter run -d chrome -t lib/web/main_web.dart \
 ///     --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
 ///     --dart-define=SUPABASE_KEY=eyJ...
+// Parámetros de /auth-bridge guardados antes de limpiar la URL, para que
+// _authBridgeCallback() los encuentre aunque el SDK ya limpió la URL.
+({String tokenHash, String type})? _savedBridgeParams;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -26,6 +30,22 @@ Future<void> main() async {
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     runApp(const _MissingConfigApp());
     return;
+  }
+
+  // Si la URL es /auth-bridge, guardar token_hash y type, y limpiar la URL
+  // ANTES de inicializar Supabase. El SDK escanea la URL al inicializarse y
+  // canjea cualquier token_hash que encuentre automáticamente, consumiéndolo.
+  // En la página puente ese token debe preservarse para que la app móvil lo
+  // use; el portal solo lo lee para mostrárselo al usuario.
+  final uri = Uri.parse(web.window.location.href);
+  if (uri.path.endsWith('/auth-bridge')) {
+    final tokenHash = uri.queryParameters['token_hash'];
+    final type = uri.queryParameters['type'];
+    if (tokenHash != null && type != null) {
+      _savedBridgeParams = (tokenHash: tokenHash, type: type);
+    }
+    final cleaned = uri.removeFragment().replace(queryParameters: {});
+    web.window.history.replaceState(null, '', cleaned.toString());
   }
 
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
@@ -157,7 +177,9 @@ Uri _liveUri() => Uri.parse(web.window.location.href);
 /// Parámetros de la página puente (`/auth-bridge`): los correos enviados por
 /// la app móvil aterrizan aquí porque los clientes de correo bloquean los
 /// esquemas personalizados. La página entrega el token a la app.
+/// Usa _savedBridgeParams si la URL ya fue limpiada antes de inicializar Supabase.
 ({String tokenHash, String type})? _authBridgeCallback() {
+  if (_savedBridgeParams != null) return _savedBridgeParams;
   final uri = _liveUri();
   if (!uri.path.endsWith('/auth-bridge')) return null;
   final tokenHash = uri.queryParameters['token_hash'];
