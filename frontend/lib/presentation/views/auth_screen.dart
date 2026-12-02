@@ -113,7 +113,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       : () async {
                           final sent = await vm.forgotPassword(
                             emailCtrl.text.trim(),
-                            const AuthConfiguration().redirect,
+                            const AuthConfiguration().webBridgeRedirect,
                           );
                           if (!sheetContext.mounted) return;
                           if (sent) {

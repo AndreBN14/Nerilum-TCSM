@@ -190,6 +190,19 @@ class _NerilumAppState extends State<NerilumApp> {
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
             );
+          } else if (state.event == AuthChangeEvent.passwordRecovery &&
+              state.session != null) {
+            // Sesión de recuperación: navegar a la pantalla de nueva
+            // contraseña independientemente de si el usuario ya tenía
+            // sesión activa (el filtro activeId del _sessionSubscription
+            // lo ignoraría en ese caso).
+            _dependencies.sessionController.markVerified(
+              state.session!.user.id,
+            );
+            _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+              '/reset-password',
+              (_) => false,
+            );
           } else if (state.event == AuthChangeEvent.signedOut) {
             _dependencies.sessionController.signOut();
           }
