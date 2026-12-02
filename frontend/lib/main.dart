@@ -167,6 +167,9 @@ class _NerilumAppState extends State<NerilumApp> {
   StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<Uri>? _authLinkSubscription;
   StreamSubscription<bool>? _accountDeletedSubscription;
+  // Bloquea la navegación de _sessionSubscription mientras se procesa
+  // un deep link de recuperación de contraseña.
+  bool _handlingRecoveryLink = false;
 
   @override
   void initState() {
@@ -187,15 +190,15 @@ class _NerilumAppState extends State<NerilumApp> {
           if ((state.event == AuthChangeEvent.signedIn ||
                   state.event == AuthChangeEvent.tokenRefreshed) &&
               state.session != null) {
+            // No marcar verified ni interferir si estamos procesando un
+            // deep link de recovery: _handleAuthDeepLink ya navega.
+            if (_handlingRecoveryLink) return;
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
             );
           } else if (state.event == AuthChangeEvent.passwordRecovery &&
               state.session != null) {
-            // Sesión de recuperación: navegar a la pantalla de nueva
-            // contraseña independientemente de si el usuario ya tenía
-            // sesión activa (el filtro activeId del _sessionSubscription
-            // lo ignoraría en ese caso).
+            _handlingRecoveryLink = false;
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
             );
@@ -204,6 +207,7 @@ class _NerilumAppState extends State<NerilumApp> {
               (_) => false,
             );
           } else if (state.event == AuthChangeEvent.signedOut) {
+            _handlingRecoveryLink = false;
             _dependencies.sessionController.signOut();
           }
         },
@@ -224,6 +228,9 @@ class _NerilumAppState extends State<NerilumApp> {
               _dependencies.sessionController.restore(account.id);
             }
             if (account != null) {
+              // Si hay un deep link de recovery en proceso, no navegar:
+              // _handleAuthDeepLink ya navegará a /reset-password al terminar.
+              if (_handlingRecoveryLink) return;
               // Reconecta SSE con el nuevo token del usuario.
               widget.accountEventsSource?.start();
               // Sesión de recuperación (enlace "olvidé mi contraseña"): no
@@ -323,6 +330,11 @@ class _NerilumAppState extends State<NerilumApp> {
       _ => null,
     };
     if (otpType == null) return;
+    // Bloquear _sessionSubscription durante el proceso de recovery para evitar
+    // que navegue a /app mientras verifyOTP está en curso.
+    if (otpType == OtpType.recovery) {
+      _handlingRecoveryLink = true;
+    }
     // Capturado antes de los awaits para no cruzar contextos asíncronos.
     final messenger = _navigatorKey.currentContext != null
         ? ScaffoldMessenger.maybeOf(_navigatorKey.currentContext!)
@@ -334,6 +346,7 @@ class _NerilumAppState extends State<NerilumApp> {
       );
       if (!mounted) return;
       if (otpType == OtpType.recovery) {
+        _handlingRecoveryLink = false;
         // verifyOTP con recovery puede emitir signedIn en lugar de
         // passwordRecovery según la versión del SDK. Navegar explícitamente
         // en lugar de depender del evento para garantizar el comportamiento.
@@ -348,6 +361,7 @@ class _NerilumAppState extends State<NerilumApp> {
         );
       }
     } catch (_) {
+      _handlingRecoveryLink = false;
       if (!mounted) return;
       await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
         '/login',
