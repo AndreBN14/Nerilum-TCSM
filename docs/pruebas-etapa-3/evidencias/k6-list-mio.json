@@ -1,0 +1,157 @@
+{
+    "metrics": {
+        "http_req_receiving": {
+            "min": 0,
+            "med": 0,
+            "p(90)": 4.165650000000012,
+            "p(95)": 11.568334999999994,
+            "p(99)": 32.38527999999998,
+            "max": 212.6208,
+            "avg": 2.130972078593589
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "p(99)": 0.5221699999999994,
+            "max": 64.9995,
+            "avg": 0.06553037745604964,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "http_req_tls_handshaking": {
+            "max": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 3868,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "iterations": {
+            "count": 3867,
+            "rate": 48.279623775057644
+        },
+        "http_req_waiting": {
+            "med": 445.1298,
+            "p(90)": 884.89275,
+            "p(95)": 1026.27513,
+            "p(99)": 1362.6669419999998,
+            "max": 1760.0324,
+            "avg": 469.4514600051708,
+            "min": 3.5435
+        },
+        "checks": {
+            "passes": 11601,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_sending": {
+            "p(95)": 0,
+            "p(99)": 1.002166,
+            "max": 149.0627,
+            "avg": 0.15439635470527407,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "data_received": {
+            "count": 30568968,
+            "rate": 381654.58345791994
+        },
+        "iteration_duration": {
+            "max": 1908.9076,
+            "avg": 582.3058881561931,
+            "min": 136.085,
+            "med": 558.9651,
+            "p(90)": 1000.4345800000001,
+            "p(95)": 1151.6727,
+            "p(99)": 1465.6886960000002
+        },
+        "http_reqs": {
+            "count": 3868,
+            "rate": 48.29210880835867
+        },
+        "http_req_blocked": {
+            "p(99)": 1.0001,
+            "max": 66,
+            "avg": 0.08518443640124095,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "data_sent": {
+            "count": 1902647,
+            "rate": 23754.611155092345
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 446.98215,
+            "p(90)": 888.7126900000001,
+            "p(95)": 1027.7102149999994,
+            "p(99)": 1362.6669419999998,
+            "max": 1760.0324,
+            "avg": 471.73682843846916,
+            "min": 3.5435
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 50
+        },
+        "http_req_duration": {
+            "p(99)": 1362.6669419999998,
+            "max": 1760.0324,
+            "avg": 471.73682843846916,
+            "min": 3.5435,
+            "med": 446.98215,
+            "p(90)": 888.7126900000001,
+            "p(95)": 1027.7102149999994,
+            "thresholds": {
+                "p(95)<500": true,
+                "p(99)<1000": true
+            }
+        }
+    },
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "list 200": {
+                "passes": 3867,
+                "fails": 0,
+                "name": "list 200",
+                "path": "::list 200",
+                "id": "bb957fc3b3b94304050fa1ff782f2f89"
+            },
+            "list cache private": {
+                "id": "83b5931bc13f44505d2aaf4059a21496",
+                "passes": 3867,
+                "fails": 0,
+                "name": "list cache private",
+                "path": "::list cache private"
+            },
+            "list has items": {
+                "fails": 0,
+                "name": "list has items",
+                "path": "::list has items",
+                "id": "8de1e9b4198fb174d12f044460b54f1c",
+                "passes": 3867
+            }
+        },
+        "name": "",
+        "path": ""
+    }
+}

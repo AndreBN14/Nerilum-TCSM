@@ -1,117 +1,109 @@
 {
   "exit_code": 0,
-  "elapsed_s": 201.6,
+  "elapsed_s": 183.4,
   "samples": [
     {
-      "pid": 2976,
-      "cpu_seconds": 5,
-      "rss_mib": 75.7,
-      "private_mib": 326.7,
-      "threads": 20,
-      "elapsed_s": 1.4
+      "pid": 8528,
+      "cpu_seconds": 600.453125,
+      "rss_mib": 126.5,
+      "private_mib": 224.1,
+      "threads": 13,
+      "elapsed_s": 3.8
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 69.796875,
-      "rss_mib": 71.7,
-      "private_mib": 338.0,
-      "threads": 17,
-      "elapsed_s": 23.3
+      "pid": 8528,
+      "cpu_seconds": 642.71875,
+      "rss_mib": 122.1,
+      "private_mib": 224.1,
+      "threads": 13,
+      "elapsed_s": 26.7
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 138.859375,
-      "rss_mib": 59.1,
-      "private_mib": 334.9,
-      "threads": 17,
-      "elapsed_s": 45.8
+      "pid": 8528,
+      "cpu_seconds": 685.484375,
+      "rss_mib": 120.4,
+      "private_mib": 221.9,
+      "threads": 13,
+      "elapsed_s": 50.4
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 209.046875,
-      "rss_mib": 92.2,
-      "private_mib": 339.8,
-      "threads": 17,
-      "elapsed_s": 68.0
+      "pid": 8528,
+      "cpu_seconds": 729.5,
+      "rss_mib": 119.1,
+      "private_mib": 220.7,
+      "threads": 13,
+      "elapsed_s": 72.9
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 275.84375,
-      "rss_mib": 96.5,
-      "private_mib": 342.2,
-      "threads": 17,
-      "elapsed_s": 89.8
+      "pid": 8528,
+      "cpu_seconds": 773.515625,
+      "rss_mib": 120.8,
+      "private_mib": 222.5,
+      "threads": 13,
+      "elapsed_s": 95.4
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 345.984375,
-      "rss_mib": 95.1,
-      "private_mib": 341.2,
-      "threads": 17,
-      "elapsed_s": 112.3
+      "pid": 8528,
+      "cpu_seconds": 819.640625,
+      "rss_mib": 120.8,
+      "private_mib": 222.5,
+      "threads": 13,
+      "elapsed_s": 120.0
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 419.53125,
-      "rss_mib": 95.3,
-      "private_mib": 342.8,
-      "threads": 17,
-      "elapsed_s": 137.0
+      "pid": 8528,
+      "cpu_seconds": 861.703125,
+      "rss_mib": 120.0,
+      "private_mib": 221.6,
+      "threads": 12,
+      "elapsed_s": 141.6
     },
     {
-      "pid": 2976,
-      "cpu_seconds": 493.1875,
-      "rss_mib": 92.9,
-      "private_mib": 340.0,
-      "threads": 17,
-      "elapsed_s": 160.1
-    },
-    {
-      "pid": 2976,
-      "cpu_seconds": 558.640625,
-      "rss_mib": 95.3,
-      "private_mib": 342.8,
-      "threads": 17,
-      "elapsed_s": 181.6
+      "pid": 8528,
+      "cpu_seconds": 905.15625,
+      "rss_mib": 119.9,
+      "private_mib": 221.5,
+      "threads": 11,
+      "elapsed_s": 163.4
     }
   ],
-  "max_rss_mib": 96.5,
-  "max_private_mib": 342.8,
-  "max_threads": 20,
+  "max_rss_mib": 126.5,
+  "max_private_mib": 224.1,
+  "max_threads": 13,
   "http_reqs": {
-    "count": 6159,
-    "rate": 34.158484690485786
+    "count": 5427,
+    "rate": 30.111060326600537
   },
   "http_req_failed": {
-    "passes": 8,
-    "fails": 6151,
+    "passes": 0,
+    "fails": 5427,
     "thresholds": {
       "rate<0.01": false
     },
-    "value": 0.001298912161065108
+    "value": 0
   },
   "http_req_duration": {
-    "avg": 45.468797759376464,
-    "min": 7.896,
-    "med": 39.2792,
-    "p(90)": 75.3984,
-    "p(95)": 99.18033999999987,
-    "p(99)": 185.85826400000005,
-    "max": 1044.6875,
+    "avg": 61.846082255389724,
+    "min": 6.2762,
+    "med": 46.8733,
+    "p(90)": 118.19260000000008,
+    "p(95)": 163.46637999999987,
+    "p(99)": 300.8869819999999,
+    "max": 697.1837,
     "thresholds": {
       "p(95)<3000": false
     }
   },
   "checks": {
-    "passes": 6150,
-    "fails": 8,
-    "value": 0.9987008769080871
+    "passes": 5426,
+    "fails": 0,
+    "value": 1
   },
   "output_tail": [
     "    vus_max........................: 5     min=5         max=5",
     "",
     "    NETWORK",
-    "    data_received..................: 29 MB 159 kB/s",
-    "    data_sent......................: 21 MB 117 kB/s"
+    "    data_received..................: 25 MB 141 kB/s",
+    "    data_sent......................: 19 MB 103 kB/s"
   ]
 }

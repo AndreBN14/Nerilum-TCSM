@@ -1,0 +1,157 @@
+{
+    "metrics": {
+        "http_req_duration": {
+            "p(99)": 283.524598,
+            "max": 431.4099,
+            "avg": 94.43280369597636,
+            "min": 8.7863,
+            "med": 74.8971,
+            "p(90)": 187.1481,
+            "p(95)": 231.3417,
+            "thresholds": {
+                "p(95)<3000": false,
+                "p(99)<6000": false
+            }
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 3355,
+            "thresholds": {
+                "rate<0.05": false
+            },
+            "value": 0
+        },
+        "checks": {
+            "passes": 10062,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_waiting": {
+            "min": 0,
+            "med": 73.0603,
+            "p(90)": 181.6628,
+            "p(95)": 225.4406,
+            "p(99)": 278.13207400000005,
+            "max": 431.4099,
+            "avg": 92.342548017884
+        },
+        "data_received": {
+            "count": 4799907,
+            "rate": 53200.355316097295
+        },
+        "http_req_blocked": {
+            "p(95)": 0,
+            "p(99)": 0.9004800000000065,
+            "max": 20.9947,
+            "avg": 0.025205037257824144,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "iterations": {
+            "rate": 37.1744685324508,
+            "count": 3354
+        },
+        "vus_max": {
+            "value": 20,
+            "min": 20,
+            "max": 20
+        },
+        "http_req_receiving": {
+            "med": 0,
+            "p(90)": 0.9997,
+            "p(95)": 2.00003,
+            "p(99)": 38.369014000000014,
+            "max": 193.9864,
+            "avg": 1.4029765126676597,
+            "min": 0
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 20
+        },
+        "http_req_sending": {
+            "p(99)": 13.51635,
+            "max": 101.4804,
+            "avg": 0.6872791654247395,
+            "min": 0,
+            "med": 0,
+            "p(90)": 1.0009,
+            "p(95)": 2.51516
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 74.8971,
+            "p(90)": 187.1481,
+            "p(95)": 231.3417,
+            "p(99)": 283.524598,
+            "max": 431.4099,
+            "avg": 94.43280369597636,
+            "min": 8.7863
+        },
+        "http_req_connecting": {
+            "avg": 0.014441758569299553,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 14.9987
+        },
+        "http_reqs": {
+            "count": 3355,
+            "rate": 37.1855521545535
+        },
+        "data_sent": {
+            "count": 21328169,
+            "rate": 236393.36533848918
+        },
+        "iteration_duration": {
+            "avg": 309.45143703041265,
+            "min": 212.1548,
+            "med": 288.74775,
+            "p(90)": 411.17051000000004,
+            "p(95)": 449.877075,
+            "p(99)": 546.238943,
+            "max": 649.0489
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "preview 200": {
+                "name": "preview 200",
+                "path": "::preview 200",
+                "id": "ec627a0a47d3ac778ba2d9e50ad652fb",
+                "passes": 3354,
+                "fails": 0
+            },
+            "preview proof": {
+                "passes": 3354,
+                "fails": 0,
+                "name": "preview proof",
+                "path": "::preview proof",
+                "id": "b4940c2ac9fab83263dc730d84861106"
+            },
+            "preview cache private": {
+                "name": "preview cache private",
+                "path": "::preview cache private",
+                "id": "fed80e5a0f3ba7b55b6c3d6ed2c8b074",
+                "passes": 3354,
+                "fails": 0
+            }
+        }
+    }
+}
