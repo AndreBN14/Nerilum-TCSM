@@ -452,6 +452,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 image: model.image,
                 error: model.error,
                 processing: model.processing,
+                localEstimate: model.localEstimate,
                 onBack: () => model.selectTab(0),
                 onPick: model.pickImage,
                 onRemove: model.removeImage,

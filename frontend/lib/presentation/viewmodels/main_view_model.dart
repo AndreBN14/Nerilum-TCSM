@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/analysis_result.dart';
 import '../../domain/models/analysis_preview.dart';
+import '../../domain/models/local_estimate.dart';
 import '../../domain/models/selected_image.dart';
 import '../../domain/models/history_sort.dart';
 import '../../domain/models/pending_analysis.dart';
@@ -11,6 +12,7 @@ import '../../domain/repositories/analysis_repository.dart';
 import '../../domain/repositories/image_repository.dart';
 import '../../domain/usecases/account_use_cases.dart';
 import '../../domain/usecases/analysis_use_cases.dart';
+import '../../domain/usecases/classify_locally.dart';
 import '../../domain/usecases/pending_use_cases.dart';
 import '../../domain/usecases/preview_use_cases.dart';
 import '../../domain/usecases/image_use_cases.dart';
@@ -31,6 +33,8 @@ class MainViewModel extends ChangeNotifier {
     required this.logoutAccount,
     this.onLogout,
     this.lookupAnalysis,
+    // Clasificación local (offline): opcional, como la cola de pendientes.
+    this.classifyLocally,
     // UseCases de pendientes — todos opcionales para conservar compatibilidad
     // con modos sin cola (mock sin Android, web).
     this.listPending,
@@ -57,6 +61,13 @@ class MainViewModel extends ChangeNotifier {
   final LogoutAccount logoutAccount;
   final VoidCallback? onLogout;
   final AnalysisLookupRepository? lookupAnalysis;
+
+  /// Clasificación local (offline) sobre el ONNX embebido; opcional.
+  final ClassifyLocally? classifyLocally;
+
+  /// Última estimación local: solo aparece tras un fallo de red y nunca se
+  /// guarda en el historial (no lleva comprobante firmado).
+  LocalEstimate? localEstimate;
 
   // UseCases de análisis pendientes.
   final ListPending? listPending;
@@ -194,6 +205,7 @@ class MainViewModel extends ChangeNotifier {
       preview = null;
       error = null;
       canQueueImage = false;
+      localEstimate = null;
       notifyListeners();
     } on ImageSelectionFailure catch (failure) {
       if (_disposed || session != _sessionVersion) return;
@@ -204,6 +216,7 @@ class MainViewModel extends ChangeNotifier {
       preview = null;
       error = failure.message;
       canQueueImage = false;
+      localEstimate = null;
       notifyListeners();
     } finally {
       picking = false;
@@ -219,6 +232,7 @@ class MainViewModel extends ChangeNotifier {
     preview = null;
     error = null;
     canQueueImage = false;
+    localEstimate = null;
     notifyListeners();
   }
 
@@ -234,6 +248,7 @@ class MainViewModel extends ChangeNotifier {
     processing = true;
     error = null;
     canQueueImage = false;
+    localEstimate = null;
     notifyListeners();
     try {
       if (previewImage != null) {
@@ -258,9 +273,15 @@ class MainViewModel extends ChangeNotifier {
     } on AnalysisNetworkFailure {
       if (_disposed || session != _sessionVersion) return;
       canQueueImage = _hasPendingSupport;
-      error = canQueueImage
-          ? 'No se pudo completar la conexión. Inténtalo más tarde o guarda la imagen como pendiente.'
-          : 'No se pudo completar la conexión. Inténtalo más tarde.';
+      // Sin conexión: estimación local orientativa si el modelo embebido está
+      // disponible. No sustituye a la previsualización oficial: no genera
+      // comprobante firmado y por eso no se puede guardar en el historial.
+      localEstimate = await _tryLocalEstimate();
+      error = localEstimate != null
+          ? 'Sin conexión: se muestra una estimación local orientativa.'
+          : canQueueImage
+              ? 'No se pudo completar la conexión. Inténtalo más tarde o guarda la imagen como pendiente.'
+              : 'No se pudo completar la conexión. Inténtalo más tarde.';
     } on AnalysisFailure catch (failure) {
       if (_disposed || session != _sessionVersion) return;
       error = failure.message;
@@ -272,6 +293,20 @@ class MainViewModel extends ChangeNotifier {
         processing = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Estimación local tras un fallo de red; null si no hay modelo local
+  /// disponible o la imagen no se puede procesar en el dispositivo.
+  Future<LocalEstimate?> _tryLocalEstimate() async {
+    final classify = classifyLocally;
+    final selected = image;
+    if (classify == null || selected == null) return null;
+    try {
+      return await classify(selected);
+    } catch (_) {
+      // Sin modelo local o imagen no decodificable: seguir sin estimación.
+      return null;
     }
   }
 
@@ -589,6 +624,7 @@ class MainViewModel extends ChangeNotifier {
     activePendingId = null;
     _saveCommitted = false;
     result = null;
+    localEstimate = null;
     analysisName = '';
     error = null;
     notifyListeners();
@@ -658,6 +694,7 @@ class MainViewModel extends ChangeNotifier {
     historyError = null;
     result = null;
     preview = null;
+    localEstimate = null;
     activePendingId = null;
     _saveCommitted = false;
     saving = false;
