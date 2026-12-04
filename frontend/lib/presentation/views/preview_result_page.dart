@@ -31,9 +31,19 @@ class PreviewResultPage extends StatefulWidget {
 class _PreviewResultPageState extends State<PreviewResultPage> {
   bool _asking = false;
 
-  void _discard() {
-    widget.model.discardPreview();
+  /// Botón «Descartar resultado»: limpia la vista y elimina también el
+  /// pendiente cifrado que originó esta previsualización, para que no
+  /// quede esperando en la cola.
+  Future<void> _discard() async {
+    await widget.model.discardPreviewWithPending();
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Salir sin guardar (diálogo de salida): solo limpia la vista y
+  /// CONSERVA la imagen cifrada pendiente (contrato de la cola offline).
+  void _discardViewOnly() {
+    widget.model.discardPreview();
+    Navigator.of(context).pop();
   }
 
   Future<void> _save() async {
@@ -111,8 +121,13 @@ class _PreviewResultPageState extends State<PreviewResultPage> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Resultado sin guardar'),
-          content: const Text(
-            'Si sales sin guardar, perderás este análisis. ¿Qué deseas hacer?',
+          content: Text(
+            widget.model.activePendingId != null
+                ? 'Si sales sin guardar, el análisis no se guardará: la imagen '
+                      'seguirá pendiente en este dispositivo. ¿Qué deseas '
+                      'hacer?'
+                : 'Si sales sin guardar, perderás este análisis. '
+                      '¿Qué deseas hacer?',
           ),
           actions: [
             TextButton(
@@ -131,7 +146,7 @@ class _PreviewResultPageState extends State<PreviewResultPage> {
         ),
       );
       if (!mounted) return;
-      if (choice == 'discard') _discard();
+      if (choice == 'discard') _discardViewOnly();
       if (choice == 'save') await _save();
     } finally {
       _asking = false;
@@ -212,7 +227,10 @@ class _PreviewResultPageState extends State<PreviewResultPage> {
                       const SizedBox(height: 12),
 
                       // ── Distribución de clases ─────────────────────
-                      ClassScores(result: preview.result),
+                      ClassScores(
+                        scores: preview.result.scores,
+                        category: preview.result.category,
+                      ),
 
                       const SizedBox(height: 14),
 

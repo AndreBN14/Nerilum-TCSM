@@ -87,10 +87,13 @@ comprometido `overlay de paridad` usa la mini-referencia generada por el
 backend (`test/fixtures/cam/overlay_reference.png`).
 
 El panel local muestra el mapa con el mismo criterio de alcance de HU-008:
-«no es una localización clínica validada». Nota de alcance: la línea base
-entregada sigue sin mostrar el mapa en la pantalla de resultado REMOTO
-(criterio 3 de HU-008); este mapa pertenece solo a la estimación local
-offline.
+«no es una localización clínica validada». La presentación replica la vista
+de detalle del análisis: IRM original y mapa de atención lado a lado,
+ampliables al tocarlos (`ZoomableAnalysisImage`), clase estimada con la
+misma tipografía, distribución con el widget `ClassScores` (compartido con
+el detalle y la previsualización) y un botón «Guardar en dispositivo» que
+encola la imagen cifrada como pendiente. La información del artefacto
+(modelo/versión) no se muestra al usuario.
 
 ## Cómo se verifica
 

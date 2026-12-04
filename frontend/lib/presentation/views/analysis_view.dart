@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/models/local_estimate.dart';
 import '../../domain/models/selected_image.dart';
 import '../../core/theme/nerilum_theme.dart';
+import '../widgets/local_estimate_section.dart';
 import '../widgets/main_components.dart';
 import 'image_zoom_page.dart';
 
@@ -157,7 +158,12 @@ class AnalysisView extends StatelessWidget {
           ),
           if (localEstimate != null) ...[
             const SizedBox(height: 16),
-            _LocalEstimatePanel(estimate: localEstimate!),
+            LocalEstimateSection(
+              estimate: localEstimate!,
+              imageBytes: image?.bytes,
+              imageName: image?.name,
+              onQueue: onQueue,
+            ),
           ],
           if (error != null) ...[
             const SizedBox(height: 16),
@@ -173,7 +179,7 @@ class AnalysisView extends StatelessWidget {
             const SizedBox(height: 10),
             Text(pendingError!, style: TextStyle(color: colors.error)),
           ],
-          if (onQueue != null) ...[
+          if (onQueue != null && localEstimate == null) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: onQueue,
@@ -206,110 +212,6 @@ class AnalysisView extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           const AnalysisDisclaimer(),
-        ],
-      ),
-    );
-  }
-}
-
-/// Panel de estimación local (offline): categoría, distribución y avisos.
-///
-/// Se muestra solo cuando la previsualización remota falló por falta de
-/// conexión y el modelo embebido pudo clasificar la imagen en el dispositivo.
-/// No sustituye al flujo oficial: no lleva comprobante firmado y nunca se
-/// guarda en el historial.
-class _LocalEstimatePanel extends StatelessWidget {
-  const _LocalEstimatePanel({required this.estimate});
-
-  final LocalEstimate estimate;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = NerilumPalette.of(context);
-    final scores = estimate.scores.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: colors.mint),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.offline_bolt_outlined, color: colors.mintDarkText),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Estimación local (sin conexión)',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            estimate.category,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Confianza: ${(estimate.probability * 100).toStringAsFixed(1)} %',
-            style: TextStyle(color: colors.textSecondary),
-          ),
-          const SizedBox(height: 10),
-          for (final score in scores)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(score.key, style: const TextStyle(fontSize: 13)),
-                  ),
-                  Text(
-                    '${(score.value * 100).toStringAsFixed(1)} %',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-          if (estimate.attentionPng != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.memory(
-                estimate.attentionPng!,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'El mapa resalta las regiones que más influyeron en la '
-              'estimación local. No es una localización clínica validada.',
-              style: TextStyle(color: colors.textSecondary, fontSize: 12),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            'No se guarda en el historial: al reconectar, previsualiza el '
-            'análisis oficial y decide si guardarlo.',
-            style: TextStyle(color: colors.textSecondary, fontSize: 12),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            LocalEstimate.disclaimer,
-            style: TextStyle(color: colors.textSecondary, fontSize: 12),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Modelo local: ${estimate.modelName} ${estimate.modelVersion}',
-            style: TextStyle(color: colors.textSecondary, fontSize: 11),
-          ),
         ],
       ),
     );

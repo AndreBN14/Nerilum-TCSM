@@ -102,7 +102,7 @@ class AnalysisDetailView extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 // ── Distribución de clases ────────────────────────────────
-                ClassScores(result: result),
+                ClassScores(scores: result.scores, category: result.category),
 
                 const SizedBox(height: 20),
 
