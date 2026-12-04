@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/nerilum_theme.dart';
+import '../web_auth_redirect.dart';
 import '../widgets/web_dialogs.dart';
 
 /// Traduce los errores de Supabase Auth a mensajes claros para el usuario.
@@ -28,7 +29,7 @@ String friendlyAuthError(String raw) {
     return 'El correo no es válido.';
   }
   if (lower.contains('password')) {
-    return 'La contraseña es demasiado débil. Usa al menos 6 caracteres.';
+    return 'La contraseña es demasiado débil. Usa al menos 8 caracteres.';
   }
   if (lower.contains('session') || lower.contains('token')) {
     return 'El enlace ya no es válido. Solicita otro correo.';
@@ -81,7 +82,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       // lista blanca de Redirect URLs del dashboard de Supabase).
       await Supabase.instance.client.auth.resetPasswordForEmail(
         _emailCtrl.text.trim(),
-        redirectTo: Uri.base.removeFragment().toString(),
+        redirectTo: webAuthRedirect(),
       );
       if (mounted) setState(() => _success = true);
     } on AuthException catch (e) {

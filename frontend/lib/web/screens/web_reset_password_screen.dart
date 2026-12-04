@@ -39,7 +39,7 @@ class _WebResetPasswordScreenState extends State<WebResetPasswordScreen> {
   String _friendlyError(String raw) {
     final lower = raw.toLowerCase();
     if (lower.contains('password')) {
-      return 'La contraseña es demasiado débil. Usa al menos 6 caracteres.';
+      return 'La contraseña es demasiado débil. Usa al menos 8 caracteres.';
     }
     if (lower.contains('session') || lower.contains('token')) {
       return 'El enlace ya no es válido. Solicita otro correo de recuperación.';
@@ -146,7 +146,7 @@ class _WebResetPasswordScreenState extends State<WebResetPasswordScreen> {
             ),
             validator: (v) {
               if (v == null || v.isEmpty) return 'Ingresa la nueva contraseña.';
-              if (v.length < 6) return 'Debe tener al menos 6 caracteres.';
+              if (v.length < 8) return 'Debe tener al menos 8 caracteres.';
               return null;
             },
           ),

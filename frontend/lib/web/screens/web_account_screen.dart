@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/nerilum_theme.dart';
 import '../states/web_view_states.dart';
+import '../web_auth_redirect.dart';
 import '../web_page_scaffold.dart';
 import 'web_forgot_password_dialog.dart';
 
@@ -100,7 +101,7 @@ class _WebAccountScreenState extends State<WebAccountScreen> {
       // _AuthGate abre la pantalla de nueva contraseña.
       await Supabase.instance.client.auth.resetPasswordForEmail(
         _email,
-        redirectTo: Uri.base.removeFragment().toString(),
+        redirectTo: webAuthRedirect(),
       );
       if (!mounted) return;
       setState(() =>

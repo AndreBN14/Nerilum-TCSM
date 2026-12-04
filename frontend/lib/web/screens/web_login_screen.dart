@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/nerilum_theme.dart';
+import '../web_auth_redirect.dart';
 import 'web_forgot_password_dialog.dart';
 
 /// Login / registro del portal web.
@@ -73,7 +74,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
           data: {'display_name': _nameCtrl.text.trim()},
           // La plantilla de confirmación usa {{ .RedirectTo }}: el enlace
           // vuelve al origen donde se inició el registro (local o producción).
-          emailRedirectTo: Uri.base.removeFragment().toString(),
+          emailRedirectTo: webAuthRedirect(),
         );
         if (mounted) {
           setState(() {
@@ -124,7 +125,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       await Supabase.instance.client.auth.resend(
         type: OtpType.signup,
         email: email,
-        emailRedirectTo: Uri.base.removeFragment().toString(),
+        emailRedirectTo: webAuthRedirect(),
       );
       if (mounted) {
         setState(() {
