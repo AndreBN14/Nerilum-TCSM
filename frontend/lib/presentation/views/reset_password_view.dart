@@ -45,15 +45,17 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
       _error = null;
     });
     try {
-      await AppScope.of(
-        context,
-      ).accountRepository.updatePassword(_password.text);
+      await AppScope.of(context).accountRepository
+          .updatePassword(_password.text);
       if (!mounted) return;
       setState(() => _success = true);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'No se pudo actualizar la contraseña. '
-          'Inténtalo de nuevo.');
+      setState(
+        () => _error =
+            'No se pudo actualizar la contraseña. '
+            'Inténtalo de nuevo.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -61,7 +63,10 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
 
   /// Cierra la sesión de recuperación; el listener global vuelve al login.
   Future<void> _backToLogin() async {
+    final navigator = Navigator.of(context);
     await AppScope.of(context).accountRepository.logout();
+    if (!mounted) return;
+    navigator.pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   @override
@@ -153,8 +158,9 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
               labelText: 'Confirmar contraseña',
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscureConfirmation = !_obscureConfirmation),
+                onPressed: () => setState(
+                  () => _obscureConfirmation = !_obscureConfirmation,
+                ),
                 icon: Icon(
                   _obscureConfirmation
                       ? Icons.visibility_outlined
@@ -166,7 +172,9 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
               if (value == null || value.isEmpty) {
                 return 'Confirma la contraseña';
               }
-              if (value != _password.text) return 'Las contraseñas no coinciden';
+              if (value != _password.text) {
+                return 'Las contraseñas no coinciden';
+              }
               return null;
             },
           ),
