@@ -99,7 +99,7 @@ jobs:
           set -euo pipefail
 
           LANDING_REPO="carlos-cas3/nerilum-landing"
-          LANDING_FILE="src/sections/descarga.html"
+          LANDING_FILES=("src/sections/descarga.html" "index.html")
           NEW_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/nerilum.apk"
 
           if [[ -z "${LANDING_PAT}" ]]; then
@@ -110,28 +110,35 @@ jobs:
           git clone "https://x-access-token:${LANDING_PAT}@github.com/${LANDING_REPO}.git" landing
           cd landing
 
-          if [[ ! -f "${LANDING_FILE}" ]]; then
-            echo "::error::No se encontro ${LANDING_FILE} en ${LANDING_REPO}."
-            exit 1
-          fi
+          UPDATED_FILES=()
 
-          # Reemplaza cualquier URL de descarga de nerilum.apk con la nueva
-          sed -i \
-            "s|https://github\.com/[^\"']*/releases/download/[^\"']*/nerilum\.apk|${NEW_URL}|g" \
-            "${LANDING_FILE}"
+          for FILE in "${LANDING_FILES[@]}"; do
+            if [[ ! -f "${FILE}" ]]; then
+              echo "::error::No se encontro ${FILE} en ${LANDING_REPO}."
+              exit 1
+            fi
 
-          if ! grep -q "${NEW_URL}" "${LANDING_FILE}"; then
-            echo "::error::No se encontro ningun enlace de nerilum.apk en ${LANDING_FILE} para reemplazar."
-            exit 1
-          fi
+            # Reemplaza cualquier URL de descarga de nerilum.apk con la nueva
+            sed -i \
+              "s|https://github\.com/[^\"']*/releases/download/[^\"']*/nerilum\.apk|${NEW_URL}|g" \
+              "${FILE}"
+
+            if ! grep -qF "${NEW_URL}" "${FILE}"; then
+              echo "::error::No se encontro ningun enlace de nerilum.apk en ${FILE} para reemplazar."
+              exit 1
+            fi
+
+            UPDATED_FILES+=("${FILE}")
+            echo "Enlace actualizado en ${FILE}"
+          done
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           if git diff --quiet; then
-            echo "El enlace ya apuntaba a ${TAG}, no hay cambios."
+            echo "Los enlaces ya apuntaban a ${TAG}, no hay cambios."
           else
-            git add "${LANDING_FILE}"
+            git add "${UPDATED_FILES[@]}"
             git commit -m "chore: actualizar descarga a ${TAG}"
             git push
             echo "Landing actualizada: ${NEW_URL}"
