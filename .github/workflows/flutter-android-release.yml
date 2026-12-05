@@ -250,16 +250,20 @@ jobs:
         run: |
           # plugins.gradle.org sufre desincronizaciones temporales (p. ej.
           # kotlin-stdlib/BOM 2.2.21 ausentes durante un run y presentes horas
-          # después). Este init script deja Maven Central como respaldo en
-          # TODAS las builds de la sesión (incluida la de flutter_tools) y en
-          # todos los classpaths de plugins, para que el release no dependa
-          # de un único espejo.
+          # después). Este init script fija el CONJUNTO COMPLETO de
+          # repositorios (google + Maven Central + portal) en TODAS las
+          # builds de la sesión, incluida la de flutter_tools: el portal es
+          # imprescindible (kotlin-dsl NO está en Central) y Central queda
+          # de respaldo para los artefactos de Kotlin. Debe declararse
+          # completo porque este gancho REEMPLAZA la lista.
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/maven-central-fallback.gradle" <<'EOF'
           settingsEvaluated { settings ->
             settings.pluginManagement {
               repositories {
+                google()
                 mavenCentral()
+                gradlePluginPortal()
               }
             }
           }
@@ -267,7 +271,9 @@ jobs:
             gradle.allprojects { project ->
               project.buildscript {
                 repositories {
+                  google()
                   mavenCentral()
+                  gradlePluginPortal()
                 }
               }
             }
