@@ -246,6 +246,34 @@ jobs:
       - name: flutter test
         run: flutter test
 
+      - name: Respaldo de repositorios Gradle (artefactos de Kotlin)
+        run: |
+          # plugins.gradle.org sufre desincronizaciones temporales (p. ej.
+          # kotlin-stdlib/BOM 2.2.21 ausentes durante un run y presentes horas
+          # después). Este init script deja Maven Central como respaldo en
+          # TODAS las builds de la sesión (incluida la de flutter_tools) y en
+          # todos los classpaths de plugins, para que el release no dependa
+          # de un único espejo.
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-fallback.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+            settings.pluginManagement {
+              repositories {
+                mavenCentral()
+              }
+            }
+          }
+          projectsLoaded { gradle ->
+            gradle.allprojects { project ->
+              project.buildscript {
+                repositories {
+                  mavenCentral()
+                }
+              }
+            }
+          }
+          EOF
+
       - name: Compilar APK de producción
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
