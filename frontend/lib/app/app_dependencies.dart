@@ -15,11 +15,13 @@ import '../domain/models/appearance.dart';
 import '../domain/repositories/account_repository.dart';
 import '../domain/repositories/analysis_repository.dart';
 import '../domain/repositories/analysis_image_repository.dart';
+import '../domain/repositories/local_classifier.dart';
 import '../domain/repositories/pending_analysis_repository.dart';
 import '../domain/repositories/preview_repository.dart';
 import '../domain/usecases/account_use_cases.dart';
 import '../domain/usecases/analysis_use_cases.dart';
 import '../domain/usecases/appearance_use_cases.dart';
+import '../domain/usecases/classify_locally.dart';
 import '../domain/usecases/generate_report.dart';
 import '../domain/usecases/history_sort_use_cases.dart';
 import '../domain/usecases/image_use_cases.dart';
@@ -43,6 +45,7 @@ class AppDependencies {
     ImageRepository? images,
     AnalysisRepository? analysis,
     PendingAnalysisRepository? pendingAnalyses,
+    LocalClassifier? localClassifier,
     this.networkAvailability,
     AppearanceRepository? settings,
     HistorySortRepository? historySort,
@@ -108,6 +111,10 @@ class AppDependencies {
       lookupAnalysis: analysisRepository is AnalysisLookupRepository
           ? analysisRepository as AnalysisLookupRepository
           : null,
+      // Clasificación local (offline): nula en modos sin modelo embebido.
+      classifyLocally: localClassifier == null
+          ? null
+          : ClassifyLocally(localClassifier),
       // UseCases de análisis pendientes: solo se inyectan cuando existe un
       // repositorio concreto; en caso contrario los parámetros son null y
       // MainViewModel desactiva la funcionalidad de cola.

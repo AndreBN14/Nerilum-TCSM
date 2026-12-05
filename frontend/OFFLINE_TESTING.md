@@ -23,6 +23,12 @@ Solo está activa en Android, con `AUTH_MODE=supabase` y `API_BASE_URL` definida
 2. Seleccionar una imagen admisible y pulsar Analizar. Al fallar la conexión,
    aceptar **Guardar pendiente**. Reiniciar la app en modo avión: Historial debe
    mostrar el pendiente de esa cuenta, sin un resultado remoto inventado.
+   Tocarlo abre su **detalle local** (como otro análisis del historial, marcado
+   «Pendiente local · aún no subido»): imagen desencriptada ampliable, qué
+   pasará al reconectar, estimación local orientativa y un botón para
+   descartar (borra la fila y el archivo `.enc`). El tile muestra un spinner
+   y «Previsualizando al reconectar…» mientras la subida automática está en
+   curso.
 3. Volver a tener conexión con la app abierta o reabrirla. Al completarse la
    previsualización debe aparecer **Resultado listo**: Ver resultado abre la
    vista y Más tarde lo mantiene accesible desde Historial. Si la señal de red

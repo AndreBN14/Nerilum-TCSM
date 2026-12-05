@@ -1,0 +1,13 @@
+{
+  "name": "yolov5-cls",
+  "version": "v1.0",
+  "dataset": "Alzheimer MRI Dataset (Kaggle)",
+  "task": "classify",
+  "classes": [
+    "MildDemented",
+    "ModerateDemented",
+    "NonDemented",
+    "VeryMildDemented"
+  ],
+  "trained_at": "2026-11-06"
+}

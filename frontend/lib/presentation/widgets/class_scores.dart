@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/category_label.dart';
 import '../../core/utils/score_text.dart';
-import '../../domain/models/analysis_result.dart';
 import '../../core/theme/nerilum_theme.dart';
 
 class ClassScores extends StatelessWidget {
-  const ClassScores({super.key, required this.result});
-  final AnalysisResult result;
+  const ClassScores({
+    super.key,
+    required this.scores,
+    required this.category,
+  });
+
+  /// Puntuaciones por clase (p. ej. de un resultado guardado o de una
+  /// estimación local). Se resalta la barra de [category].
+  final Map<String, double> scores;
+  final String category;
 
   static const categories = [
     'NonDemented',
@@ -19,7 +26,7 @@ class ClassScores extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NerilumPalette.of(context);
-    if (!categories.every(result.scores.containsKey)) {
+    if (!categories.every(scores.containsKey)) {
       return const Text(
         'Puntuaciones por clase no disponibles para este resultado.',
       );
@@ -63,12 +70,12 @@ class ClassScores extends StatelessWidget {
                         flex: 3,
                         child: Semantics(
                           label:
-                              '${categoryLabel(category)}: ${scoreText(result.scores[category]!)}',
+                              '${categoryLabel(category)}: ${scoreText(scores[category]!)}',
                           child: LinearProgressIndicator(
-                            value: result.scores[category]!.clamp(0.0, 1.0),
+                            value: scores[category]!.clamp(0.0, 1.0),
                             minHeight: 14,
                             borderRadius: BorderRadius.circular(3),
-                            color: category == result.category
+                            color: category == this.category
                                 ? colors.mint
                                 : colors.mintSecondary,
                             backgroundColor: colors.surfaceRaised,
@@ -79,7 +86,7 @@ class ClassScores extends StatelessWidget {
                       SizedBox(
                         width: 63,
                         child: Text(
-                          scoreText(result.scores[category]!),
+                          scoreText(scores[category]!),
                           textAlign: TextAlign.right,
                           style: const TextStyle(fontSize: 12),
                         ),

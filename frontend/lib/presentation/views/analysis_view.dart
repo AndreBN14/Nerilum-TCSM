@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/models/local_estimate.dart';
 import '../../domain/models/selected_image.dart';
 import '../../core/theme/nerilum_theme.dart';
+import '../widgets/local_estimate_section.dart';
 import '../widgets/main_components.dart';
 import 'image_zoom_page.dart';
 
@@ -11,6 +13,7 @@ class AnalysisView extends StatelessWidget {
     required this.image,
     required this.error,
     required this.processing,
+    this.localEstimate,
     required this.onBack,
     required this.onPick,
     required this.onRemove,
@@ -22,6 +25,7 @@ class AnalysisView extends StatelessWidget {
   final SelectedImage? image;
   final String? error;
   final bool processing;
+  final LocalEstimate? localEstimate;
   final VoidCallback onBack;
   final VoidCallback onPick;
   final VoidCallback onRemove;
@@ -152,6 +156,15 @@ class AnalysisView extends StatelessWidget {
               ],
             ),
           ),
+          if (localEstimate != null) ...[
+            const SizedBox(height: 16),
+            LocalEstimateSection(
+              estimate: localEstimate!,
+              imageBytes: image?.bytes,
+              imageName: image?.name,
+              onQueue: onQueue,
+            ),
+          ],
           if (error != null) ...[
             const SizedBox(height: 16),
             Semantics(
@@ -166,7 +179,7 @@ class AnalysisView extends StatelessWidget {
             const SizedBox(height: 10),
             Text(pendingError!, style: TextStyle(color: colors.error)),
           ],
-          if (onQueue != null) ...[
+          if (onQueue != null && localEstimate == null) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: onQueue,

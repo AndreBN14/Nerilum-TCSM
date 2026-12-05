@@ -51,6 +51,8 @@ dependencies:
   flutter_secure_storage: ^10.3.4
   cryptography: ^2.9.0
   connectivity_plus: 7.3.1
+  # Inferencia local (offline): clasificación ONNX en el dispositivo.
+  flutter_onnxruntime: ^1.10.0
 
 dev_dependencies:
   flutter_test:
@@ -91,6 +93,12 @@ flutter:
     - assets/Lato-Regular.ttf
     - assets/Lato-Bold.ttf
     - assets/OFL-Lato.txt
+    # Artefacto de clasificación local y su tarjeta (copia de back/app/models).
+    # best_cam.onnx = mismo grafo con las activaciones de la última conv como
+    # salida extra (generado por back/scripts/export_cam_mobile_artifacts.py).
+    - assets/models/best_cam.onnx
+    - assets/models/cam_weights.bin
+    - assets/models/model_card.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

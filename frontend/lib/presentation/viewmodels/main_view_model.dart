@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/analysis_result.dart';
 import '../../domain/models/analysis_preview.dart';
+import '../../domain/models/local_estimate.dart';
+import '../../domain/models/pending_detail.dart';
 import '../../domain/models/selected_image.dart';
 import '../../domain/models/history_sort.dart';
 import '../../domain/models/pending_analysis.dart';
@@ -11,6 +13,7 @@ import '../../domain/repositories/analysis_repository.dart';
 import '../../domain/repositories/image_repository.dart';
 import '../../domain/usecases/account_use_cases.dart';
 import '../../domain/usecases/analysis_use_cases.dart';
+import '../../domain/usecases/classify_locally.dart';
 import '../../domain/usecases/pending_use_cases.dart';
 import '../../domain/usecases/preview_use_cases.dart';
 import '../../domain/usecases/image_use_cases.dart';
@@ -31,6 +34,8 @@ class MainViewModel extends ChangeNotifier {
     required this.logoutAccount,
     this.onLogout,
     this.lookupAnalysis,
+    // Clasificación local (offline): opcional, como la cola de pendientes.
+    this.classifyLocally,
     // UseCases de pendientes — todos opcionales para conservar compatibilidad
     // con modos sin cola (mock sin Android, web).
     this.listPending,
@@ -57,6 +62,24 @@ class MainViewModel extends ChangeNotifier {
   final LogoutAccount logoutAccount;
   final VoidCallback? onLogout;
   final AnalysisLookupRepository? lookupAnalysis;
+
+  /// Clasificación local (offline) sobre el ONNX embebido; opcional.
+  final ClassifyLocally? classifyLocally;
+
+  /// Última estimación local: solo aparece tras un fallo de red y nunca se
+  /// guarda en el historial (no lleva comprobante firmado).
+  LocalEstimate? localEstimate;
+
+  /// Detalle local del pendiente abierto desde el historial: imagen
+  /// desencriptada + estimación local opcional. Null cuando está cerrado.
+  PendingDetail? pendingDetail;
+
+  /// True mientras se calcula la estimación local del detalle abierto.
+  bool pendingDetailEstimating = false;
+
+  /// Id del pendiente cuya previsualización automática está en curso:
+  /// el historial lo usa para mostrar el indicador de sincronización.
+  String? previewingPendingId;
 
   // UseCases de análisis pendientes.
   final ListPending? listPending;
@@ -194,6 +217,7 @@ class MainViewModel extends ChangeNotifier {
       preview = null;
       error = null;
       canQueueImage = false;
+      localEstimate = null;
       notifyListeners();
     } on ImageSelectionFailure catch (failure) {
       if (_disposed || session != _sessionVersion) return;
@@ -204,6 +228,7 @@ class MainViewModel extends ChangeNotifier {
       preview = null;
       error = failure.message;
       canQueueImage = false;
+      localEstimate = null;
       notifyListeners();
     } finally {
       picking = false;
@@ -219,6 +244,7 @@ class MainViewModel extends ChangeNotifier {
     preview = null;
     error = null;
     canQueueImage = false;
+    localEstimate = null;
     notifyListeners();
   }
 
@@ -234,6 +260,7 @@ class MainViewModel extends ChangeNotifier {
     processing = true;
     error = null;
     canQueueImage = false;
+    localEstimate = null;
     notifyListeners();
     try {
       if (previewImage != null) {
@@ -258,9 +285,15 @@ class MainViewModel extends ChangeNotifier {
     } on AnalysisNetworkFailure {
       if (_disposed || session != _sessionVersion) return;
       canQueueImage = _hasPendingSupport;
-      error = canQueueImage
-          ? 'No se pudo completar la conexión. Inténtalo más tarde o guarda la imagen como pendiente.'
-          : 'No se pudo completar la conexión. Inténtalo más tarde.';
+      // Sin conexión: estimación local orientativa si el modelo embebido está
+      // disponible. No sustituye a la previsualización oficial: no genera
+      // comprobante firmado y por eso no se puede guardar en el historial.
+      localEstimate = await _tryLocalEstimate();
+      error = localEstimate != null
+          ? 'Sin conexión: se muestra una estimación local orientativa.'
+          : canQueueImage
+              ? 'No se pudo completar la conexión. Inténtalo más tarde o guarda la imagen como pendiente.'
+              : 'No se pudo completar la conexión. Inténtalo más tarde.';
     } on AnalysisFailure catch (failure) {
       if (_disposed || session != _sessionVersion) return;
       error = failure.message;
@@ -272,6 +305,20 @@ class MainViewModel extends ChangeNotifier {
         processing = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Estimación local tras un fallo de red; null si no hay modelo local
+  /// disponible o la imagen no se puede procesar en el dispositivo.
+  Future<LocalEstimate?> _tryLocalEstimate() async {
+    final classify = classifyLocally;
+    final selected = image;
+    if (classify == null || selected == null) return null;
+    try {
+      return await classify(selected);
+    } catch (_) {
+      // Sin modelo local o imagen no decodificable: seguir sin estimación.
+      return null;
     }
   }
 
@@ -338,6 +385,78 @@ class MainViewModel extends ChangeNotifier {
     }
   }
 
+  /// Bytes desencriptados de una imagen pendiente, para revisarla antes de
+  /// subirla (funciona sin conexión: solo lee el almacen cifrado local).
+  Future<Uint8List?> pendingImageBytes(String id) async {
+    final owner = account?.id;
+    if (owner == null || getPendingImage == null) return null;
+    try {
+      return (await getPendingImage!(owner, id)).bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Abre el detalle local de un pendiente: imagen desencriptada y, si el
+  /// modelo embebido está disponible, una estimación local orientativa que
+  /// se publica cuando termina de calcularse. Sustituye al mensaje de
+  /// «Sin conexión» al tocar un pendiente que aún no se ha subido.
+  Future<bool> openPendingDetail(String id) async {
+    final owner = account?.id;
+    if (owner == null || findPending == null || getPendingImage == null) {
+      return false;
+    }
+    final session = _sessionVersion;
+    try {
+      final item = await findPending!(owner, id);
+      if (item == null) return false;
+      final selected = await getPendingImage!(owner, id);
+      if (_disposed || session != _sessionVersion || account?.id != owner) {
+        return false;
+      }
+      pendingDetail = PendingDetail(
+        item: item,
+        imageBytes: selected.bytes,
+      );
+      notifyListeners();
+      final classify = classifyLocally;
+      if (classify == null) return true;
+      pendingDetailEstimating = true;
+      notifyListeners();
+      try {
+        final estimate = await classify(selected);
+        if (_disposed || session != _sessionVersion) return true;
+        if (pendingDetail?.item.id == id) {
+          pendingDetail = pendingDetail!.withEstimate(estimate);
+        }
+      } catch (_) {
+        // Sin modelo local o imagen no procesable: el detalle sigue válido.
+      } finally {
+        if (!_disposed && session == _sessionVersion) {
+          pendingDetailEstimating = false;
+          notifyListeners();
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void closePendingDetail() {
+    pendingDetail = null;
+    pendingDetailEstimating = false;
+    notifyListeners();
+  }
+
+  /// Descarta el pendiente abierto en el detalle (fila + imagen cifrada).
+  Future<void> discardPendingFromDetail() async {
+    final id = pendingDetail?.item.id;
+    if (id == null) return;
+    closePendingDetail();
+    await discardPendingById(id);
+  }
+
   Future<bool> previewPending(String id) async {
     final owner = account?.id;
     if (!_hasPendingSupport ||
@@ -351,6 +470,7 @@ class MainViewModel extends ChangeNotifier {
     }
     final session = _sessionVersion;
     processing = true;
+    previewingPendingId = id;
     pendingError = null;
     notifyListeners();
     try {
@@ -383,6 +503,7 @@ class MainViewModel extends ChangeNotifier {
     } finally {
       if (!_disposed && session == _sessionVersion) {
         processing = false;
+        previewingPendingId = null;
         notifyListeners();
       }
     }
@@ -582,6 +703,20 @@ class MainViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// «Descartar resultado»: limpia la previsualización y, si nació de un
+  /// pendiente, elimina también ese pendiente cifrado (fila + imagen).
+  ///
+  /// Antes solo se limpiaba la vista y el pendiente seguía en la cola.
+  /// La salida sin guardar usa [discardPreview], que sí conserva el
+  /// pendiente (contrato del Paso 3 de la cola offline).
+  Future<void> discardPreviewWithPending() async {
+    final localId = activePendingId;
+    discardPreview();
+    if (localId != null) {
+      await discardPendingById(localId);
+    }
+  }
+
   void discardPreview() {
     if (saving || processing) return;
     preview = null;
@@ -589,6 +724,7 @@ class MainViewModel extends ChangeNotifier {
     activePendingId = null;
     _saveCommitted = false;
     result = null;
+    localEstimate = null;
     analysisName = '';
     error = null;
     notifyListeners();
@@ -658,6 +794,10 @@ class MainViewModel extends ChangeNotifier {
     historyError = null;
     result = null;
     preview = null;
+    localEstimate = null;
+    pendingDetail = null;
+    pendingDetailEstimating = false;
+    previewingPendingId = null;
     activePendingId = null;
     _saveCommitted = false;
     saving = false;

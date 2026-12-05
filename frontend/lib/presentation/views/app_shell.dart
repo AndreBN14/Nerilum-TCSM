@@ -11,6 +11,7 @@ import '../../core/theme/nerilum_theme.dart';
 import '../widgets/brand_backdrop.dart';
 import 'analysis_view.dart';
 import 'history_view.dart';
+import 'pending_detail_view.dart';
 import 'report_detail_page.dart';
 import 'preview_result_page.dart';
 import 'home_view.dart';
@@ -175,6 +176,37 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Abre el detalle local de un pendiente: imagen desencriptada + estado +
+  /// estimación local orientativa. Sustituye al mensaje de «Sin conexión».
+  void _showPendingDetail(BuildContext context, String id) {
+    final model = AppScope.of(context).mainViewModel;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => AnimatedBuilder(
+          animation: model,
+          builder: (routeContext, _) {
+            final detail = model.pendingDetail;
+            if (detail == null || detail.item.id != id) {
+              return const Scaffold(body: SizedBox.expand());
+            }
+            return PendingDetailView(
+              detail: detail,
+              estimating: model.pendingDetailEstimating,
+              onBack: () {
+                model.closePendingDetail();
+                Navigator.of(routeContext).pop();
+              },
+              onDiscard: () async {
+                await model.discardPendingFromDetail();
+                if (routeContext.mounted) Navigator.of(routeContext).pop();
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   void _pendingMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -206,6 +238,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             pendingError: model.pendingError,
             onDiscardPending: model.discardPendingById,
             onOpenPending: (item) => _openPending(routeContext, item),
+            previewingPendingId: model.previewingPendingId,
             readyPendingId: model.preview == null
                 ? null
                 : model.activePendingId,
@@ -317,10 +350,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (ready) {
       _showPreview(context, model);
     } else {
-      _pendingMessage(
-        model.pendingError ??
-            'No se pudo abrir el pendiente. Inténtalo de nuevo.',
-      );
+      // Sin conexión (o preview no disponible): abrir el detalle local del
+      // pendiente —imagen desencriptada + estado— en lugar de solo un
+      // mensaje de error.
+      final opened = await model.openPendingDetail(item.id);
+      if (!context.mounted) return;
+      if (opened) {
+        _showPendingDetail(context, item.id);
+      } else {
+        _pendingMessage(
+          model.pendingError ??
+              'No se pudo abrir el pendiente. Inténtalo de nuevo.',
+        );
+      }
     }
   }
 
@@ -452,6 +494,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 image: model.image,
                 error: model.error,
                 processing: model.processing,
+                localEstimate: model.localEstimate,
                 onBack: () => model.selectTab(0),
                 onPick: model.pickImage,
                 onRemove: model.removeImage,

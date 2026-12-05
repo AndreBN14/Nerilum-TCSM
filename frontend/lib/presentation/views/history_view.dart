@@ -19,6 +19,7 @@ class HistoryView extends StatefulWidget {
     this.onDiscardPending,
     this.onOpenPending,
     this.readyPendingId,
+    this.previewingPendingId,
     required this.sort,
     required this.onSortChanged,
     required this.loading,
@@ -35,6 +36,10 @@ class HistoryView extends StatefulWidget {
   final String? pendingError;
   final ValueChanged<String>? onDiscardPending;
   final ValueChanged<PendingAnalysis>? onOpenPending;
+
+  /// Id del pendiente cuya previsualización automática está en curso:
+  /// ese tile muestra spinner y texto de sincronización.
+  final String? previewingPendingId;
   final String? readyPendingId;
   final HistorySort sort;
   final ValueChanged<HistorySort> onSortChanged;
@@ -171,26 +176,45 @@ class _HistoryViewState extends State<HistoryView> {
                   ),
                 for (final item in widget.pending) ...[
                   Card(
-                    child: ListTile(
-                      onTap: widget.onOpenPending == null
-                          ? null
-                          : () => widget.onOpenPending!(item),
-                      leading: const Icon(Icons.cloud_upload_outlined),
-                      title: Text(item.filename),
-                      subtitle: Text(
-                        item.status == 'saving'
-                            ? 'Comprobar guardado pendiente'
-                            : item.id == widget.readyPendingId
-                            ? 'Resultado listo para revisar · sin guardar'
-                            : 'Pendiente local · tocar para ver resultado',
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Descartar pendiente',
-                        onPressed: widget.onDiscardPending == null
-                            ? null
-                            : () => widget.onDiscardPending!(item.id),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
+                    child: Builder(
+                      builder: (context) {
+                        final previewing =
+                            widget.previewingPendingId == item.id;
+                        return ListTile(
+                          onTap: widget.onOpenPending == null
+                              ? null
+                              : () => widget.onOpenPending!(item),
+                          leading: previewing
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : const Icon(Icons.cloud_upload_outlined),
+                          title: Text(item.filename),
+                          subtitle: Text(
+                            item.status == 'saving'
+                                ? 'Comprobar guardado pendiente'
+                                : previewing
+                                ? 'Previsualizando al reconectar…'
+                                : item.id == widget.readyPendingId
+                                ? 'Resultado listo para revisar · sin guardar'
+                                : 'Pendiente local · tocar para revisar',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Descartar pendiente',
+                            onPressed: widget.onDiscardPending == null
+                                ? null
+                                : () => widget.onDiscardPending!(item.id),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 12),

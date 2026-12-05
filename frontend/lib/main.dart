@@ -12,6 +12,7 @@ import 'app/api_configuration.dart';
 import 'data/datasources/http_analysis_data_source.dart';
 import 'data/datasources/http_account_events_data_source.dart';
 import 'data/datasources/connectivity_data_source.dart';
+import 'data/datasources/onnx_local_classifier.dart';
 import 'data/repositories/http_analysis_repository.dart';
 import 'data/datasources/supabase_account_data_source.dart';
 import 'data/repositories/supabase_account_repository.dart';
@@ -94,6 +95,7 @@ Future<void> main() async {
             : HttpAnalysisRepository(analysisSource),
         usesRemoteAnalysis: analysisSource != null,
         pendingAnalyses: pendingSource,
+        localClassifier: localClassifierSource,
         networkAvailability: pendingSource == null
             ? null
             : const ConnectivityDataSource().available,
