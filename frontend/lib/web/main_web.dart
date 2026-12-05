@@ -16,7 +16,7 @@ import 'web_portal_shell.dart';
 /// Ejecutar con:
 ///   flutter run -d chrome -t lib/web/main_web.dart \
 ///     --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-///     --dart-define=SUPABASE_KEY=eyJ...
+///     --dart-define=SUPABASE_PUBLISHABLE_KEY=eyJ...
 // Parámetros de /auth-bridge guardados antes de limpiar la URL, para que
 // _authBridgeCallback() los encuentre aunque el SDK ya limpió la URL.
 ({String tokenHash, String type})? _savedBridgeParams;
@@ -25,7 +25,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  const supabaseKey = String.fromEnvironment('SUPABASE_KEY');
+  const publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  const legacyKey = String.fromEnvironment('SUPABASE_KEY');
+  final supabaseKey = publishableKey.isNotEmpty ? publishableKey : legacyKey;
 
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     runApp(const _MissingConfigApp());
@@ -274,6 +276,10 @@ class _AuthGateState extends State<_AuthGate> {
             tokenHash: bridge.tokenHash,
             type: bridge.type,
             onContinueInBrowser: () {
+              // La página puente se apoya en los parámetros guardados al
+              // arrancar. Hay que soltarlos para que el siguiente build no
+              // vuelva a mostrar la misma pantalla y procese el token.
+              _savedBridgeParams = null;
               _cleanAuthCallbackParams();
               _tokenHashAttempted = true;
               _processingTokenHash = true;
@@ -413,9 +419,11 @@ class _AuthGateState extends State<_AuthGate> {
       _cleanAuthCallbackParams();
       setState(() {
         _processingTokenHash = false;
+        // No depender solo del evento o del claim `amr`: el token que se
+        // acaba de verificar ya identifica una recuperación.
+        if (otpType == OtpType.recovery) _recoveryMode = true;
         // Registro confirmado: pantalla de verificación exitosa antes del
-        // portal. La recuperación va a la pantalla de restablecer por su
-        // propio evento (passwordRecovery).
+        // portal. La recuperación va a la pantalla de restablecer.
         _emailVerifiedPending = otpType == OtpType.signup;
       });
     } on AuthException catch (e) {
@@ -635,7 +643,7 @@ class _MissingConfigApp extends StatelessWidget {
                   'Ejecuta la app con:\n\n'
                   'flutter run -d chrome -t lib/web/main_web.dart \\\n'
                   '  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \\\n'
-                  '  --dart-define=SUPABASE_KEY=eyJ...',
+                  '  --dart-define=SUPABASE_PUBLISHABLE_KEY=eyJ...',
                   style: TextStyle(
                     color: NerilumColors.textSecondary,
                     fontSize: 13,

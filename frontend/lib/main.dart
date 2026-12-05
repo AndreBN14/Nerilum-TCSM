@@ -66,17 +66,7 @@ Future<void> main() async {
               defaultTargetPlatform == TargetPlatform.android
           ? EncryptedPendingAnalysisRepository()
           : null;
-      // Clasificación local (offline) con el ONNX embebido: solo Android con
-      // API configurada, como la cola de pendientes. Carga la tarjeta del
-      // modelo (pequeña) y deja la sesión ONNX para el primer uso.
-      final localClassifierSource =
-          analysisSource != null &&
-              !kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.android
-          ? await loadLocalClassifierFromAssets()
-          : null;
-      final accountEventsSource =
-          analysisSource != null && !kIsWeb
+      final accountEventsSource = analysisSource != null && !kIsWeb
           ? HttpAccountEventsDataSource(
               baseUri: apiConfig.baseUri,
               accessToken: () async {
@@ -116,8 +106,7 @@ Future<void> main() async {
         },
       );
       // Inicia la escucha SSE solo si hay sesión activa al arrancar.
-      if (accountEventsSource != null &&
-          client.auth.currentSession != null) {
+      if (accountEventsSource != null && client.auth.currentSession != null) {
         accountEventsSource.start();
       }
       // Guardamos la referencia para usarla en _NerilumAppState.
@@ -141,11 +130,13 @@ Future<void> main() async {
     return;
   }
   await dependencies.restoreLocalState();
-  runApp(NerilumApp(
-    dependencies: dependencies,
-    disposeDependencies: true,
-    accountEventsSource: pendingAccountEventsSource,
-  ));
+  runApp(
+    NerilumApp(
+      dependencies: dependencies,
+      disposeDependencies: true,
+      accountEventsSource: pendingAccountEventsSource,
+    ),
+  );
   if (dependencies.usesRemoteAnalysis &&
       dependencies.accountRepository.currentAccount != null) {
     unawaited(dependencies.mainViewModel.refreshHistory());
@@ -181,6 +172,27 @@ class _NerilumAppState extends State<NerilumApp> {
   // Bloquea la navegación de _sessionSubscription mientras se procesa
   // un deep link de recuperación de contraseña.
   bool _handlingRecoveryLink = false;
+  bool _recoveryMode = false;
+
+  void _replaceRoute(String route) {
+    final navigator = _navigatorKey.currentState;
+    if (navigator != null) {
+      navigator.pushNamedAndRemoveUntil(route, (_) => false);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(route, (_) => false);
+    });
+  }
+
+  void _enterRecoveryMode({bool force = false}) {
+    final wasRecovery = _recoveryMode;
+    _recoveryMode = true;
+    _handlingRecoveryLink = false;
+    if (wasRecovery && !force) return;
+    _replaceRoute('/reset-password');
+  }
 
   @override
   void initState() {
@@ -204,14 +216,10 @@ class _NerilumAppState extends State<NerilumApp> {
           if (state.event == AuthChangeEvent.initialSession &&
               state.session != null &&
               isRecoverySession(state.session!)) {
-            _handlingRecoveryLink = false;
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
             );
-            _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-              '/reset-password',
-              (_) => false,
-            );
+            _enterRecoveryMode();
             return;
           }
           if ((state.event == AuthChangeEvent.signedIn ||
@@ -223,14 +231,10 @@ class _NerilumAppState extends State<NerilumApp> {
             );
           } else if (state.event == AuthChangeEvent.passwordRecovery &&
               state.session != null) {
-            _handlingRecoveryLink = false;
             _dependencies.sessionController.markVerified(
               state.session!.user.id,
             );
-            _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-              '/reset-password',
-              (_) => false,
-            );
+            _enterRecoveryMode();
           } else if (state.event == AuthChangeEvent.signedOut) {
             _handlingRecoveryLink = false;
             _dependencies.sessionController.signOut();
@@ -245,7 +249,27 @@ class _NerilumAppState extends State<NerilumApp> {
         .listen(
           (account) {
             if (!mounted) return;
-            if (account?.id == activeId) return;
+            final session =
+                _dependencies.accountRepository is SupabaseAccountRepository
+                ? Supabase.instance.client.auth.currentSession
+                : null;
+            if (account != null && _recoveryMode) {
+              _dependencies.sessionController.markVerified(account.id);
+              activeId = account.id;
+              return;
+            }
+            if (account != null &&
+                session != null &&
+                isRecoverySession(session)) {
+              _dependencies.sessionController.markVerified(account.id);
+              activeId = account.id;
+              _enterRecoveryMode();
+              return;
+            }
+            if (account?.id == activeId &&
+                !(account == null && _recoveryMode)) {
+              return;
+            }
             activeId = account?.id;
             if (account == null) {
               _dependencies.sessionController.signOut();
@@ -260,17 +284,6 @@ class _NerilumAppState extends State<NerilumApp> {
               widget.accountEventsSource?.start();
               // Sesión de recuperación: siempre verificar, ya sea que venga
               // de un deep link o restaurada desde localStorage al arrancar.
-              final session =
-                  _dependencies.accountRepository is SupabaseAccountRepository
-                  ? Supabase.instance.client.auth.currentSession
-                  : null;
-              if (session != null && isRecoverySession(session)) {
-                _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-                  '/reset-password',
-                  (_) => false,
-                );
-                return;
-              }
               _dependencies.mainViewModel.clearSessionState();
               _dependencies.mainViewModel.refreshHistory();
               _dependencies.mainViewModel.loadPending();
@@ -279,11 +292,11 @@ class _NerilumAppState extends State<NerilumApp> {
                 (_) => false,
               );
             } else {
+              final returnToLogin = _recoveryMode;
+              _recoveryMode = false;
+              _handlingRecoveryLink = false;
               _dependencies.mainViewModel.clearSessionState();
-              _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-                '/welcome',
-                (_) => false,
-              );
+              _replaceRoute(returnToLogin ? '/login' : '/welcome');
             }
           },
           onError: (Object error, StackTrace stackTrace) {
@@ -369,6 +382,7 @@ class _NerilumAppState extends State<NerilumApp> {
     // que navegue a /app mientras verifyOTP está en curso.
     if (otpType == OtpType.recovery) {
       _handlingRecoveryLink = true;
+      _recoveryMode = true;
     }
     // Capturado antes de los awaits para no cruzar contextos asíncronos.
     final messenger = _navigatorKey.currentContext != null
@@ -385,23 +399,15 @@ class _NerilumAppState extends State<NerilumApp> {
         // verifyOTP con recovery puede emitir signedIn en lugar de
         // passwordRecovery según la versión del SDK. Navegar explícitamente
         // en lugar de depender del evento para garantizar el comportamiento.
-        _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-          '/reset-password',
-          (_) => false,
-        );
+        _enterRecoveryMode(force: true);
       } else if (otpType == OtpType.signup) {
-        await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-          '/email-verified',
-          (_) => false,
-        );
+        _replaceRoute('/email-verified');
       }
     } catch (_) {
       _handlingRecoveryLink = false;
+      if (otpType == OtpType.recovery) _recoveryMode = false;
       if (!mounted) return;
-      await _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (_) => false,
-      );
+      _replaceRoute('/login');
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
