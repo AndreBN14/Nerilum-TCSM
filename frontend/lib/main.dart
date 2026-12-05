@@ -66,6 +66,15 @@ Future<void> main() async {
               defaultTargetPlatform == TargetPlatform.android
           ? EncryptedPendingAnalysisRepository()
           : null;
+      // Clasificación local (offline) con el ONNX embebido: solo Android con
+      // API configurada, como la cola de pendientes. Carga la tarjeta del
+      // modelo (pequeña) y deja la sesión ONNX para el primer uso.
+      final localClassifierSource =
+          analysisSource != null &&
+              !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android
+          ? await loadLocalClassifierFromAssets()
+          : null;
       final accountEventsSource = analysisSource != null && !kIsWeb
           ? HttpAccountEventsDataSource(
               baseUri: apiConfig.baseUri,
